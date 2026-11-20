@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="NalarHukum — Asisten penelaahan dokumen putusan pidana umum Indonesia dengan NLP Indo-LegalBERT untuk estimasi lama hukuman." />
+  <title>NalarHukum — Prediksi Lama Hukuman (NLP)</title>
+
+  <!-- Guard autentikasi: redirect ke login bila belum ada sesi -->
+  <script>
+    (function () {
+      try {
+        var s = JSON.parse(localStorage.getItem("nalarhukum.session.v1") || "null");
+        if (!s || !s.email || !s.expires || Date.now() > s.expires) {
+          location.replace("login.html");
+        }
+      } catch (e) { location.replace("login.html"); }
+    })();
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="src/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ===================== SIDEBAR ===================== -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark" id="brand-mark"></div>
+        <div class="brand-text">
+          <h1>NalarHukum</h1>
+          <span>Judicial Assistant</span>
+        </div>
+      </div>
+
+      <nav class="nav" id="nav">
+        <div class="nav-label">Analitik</div>
+        <button class="nav-item active" data-view="dashboard" data-icon="grid">Dashboard</button>
+        <button class="nav-item" data-view="predict" data-icon="brain">Prediksi NLP</button>
+        <button class="nav-item" data-view="explorer" data-icon="folder">NalarHukum Explorer</button>
+        <div class="nav-label">Riset &amp; QA</div>
+        <button class="nav-item" data-view="evaluation" data-icon="chart">Evaluasi Model</button>
+        <button class="nav-item" data-view="docs" data-icon="book">Dokumentasi Riset</button>
+        <button class="nav-item" data-view="audit" data-icon="shield">Audit Log</button>
+      </nav>
+
+      <div class="sidebar-user" id="sidebar-user"></div>
+
+      <div class="sidebar-foot">
+        <div><strong>Dataset:</strong> NalarHukum — 22.630 putusan</div>
+        <div><strong>Model:</strong> Indo-LegalBERT FT</div>
+        <div style="margin-top:8px;opacity:.75">v0.9.2 &middot; Prototipe Riset</div>
+      </div>
+    </aside>
+
+    <!-- ===================== MAIN ===================== -->
+    <div class="main">
+      <header class="topbar">
+        <button class="menu-btn" id="menu-btn" aria-label="Menu"></button>
+        <div class="topbar-title">
+          <h2 id="page-title">Dashboard</h2>
+          <p id="page-sub">Ringkasan dataset NalarHukum &amp; performa model</p>
+        </div>
+        <div class="topbar-spacer"></div>
+        <div class="topbar-actions" id="topbar-actions"></div>
+        <div class="user-menu" id="user-menu"></div>
+      </header>
+
+      <div class="disclaimer" id="disclaimer">
+        <span id="disclaimer-icon"></span>
+        <div>
+          <strong>Disclaimer:</strong> Hasil prediksi pada aplikasi ini bersifat
+          <em>estimasi / referensi awal</em> yang dihasilkan oleh model NLP
+          (Indo-LegalBERT). Keluaran sistem <strong>bukan</strong> produk hukum dan
+          <strong>tidak menggantikan</strong> kewenangan, pertimbangan, maupun putusan hakim.
+        </div>
+      </div>
+
+      <main class="content">
+        <section class="view active" id="view-dashboard"></section>
+        <section class="view" id="view-predict"></section>
+        <section class="view" id="view-explorer"></section>
+        <section class="view" id="view-evaluation"></section>
+        <section class="view" id="view-docs"></section>
+        <section class="view" id="view-audit"></section>
+      </main>
+    </div>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toast-root"></div>
+
+  <script src="src/auth.js"></script>
+  <script src="src/data.js"></script>
+  <script src="src/engine.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>
