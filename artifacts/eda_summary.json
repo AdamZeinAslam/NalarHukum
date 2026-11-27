@@ -1,0 +1,16 @@
+{
+  "n_rows": 21903,
+  "target_mean": 43.30947494506836,
+  "target_median": 36.0,
+  "target_min": 0.23333333432674408,
+  "target_max": 240.0,
+  "target_std": 33.68967056274414,
+  "iqr_low": 0.0,
+  "iqr_high": 123.0,
+  "n_outlier_iqr": 581,
+  "n_implausible_clipped": 0,
+  "text_char_mean": 12187.018399306031,
+  "text_word_mean": 1870.7146509610557,
+  "corr_textlen_target": 0.032296974936948865,
+  "interpretation": "Target right-skewed: mayoritas hukuman pendek (median < mean). Outlier IQR umumnya merupakan hukuman panjang yang sah (pidana berat) sehingga dipertahankan; hanya nilai > 360.0 bulan yang di-clip karena tidak masuk akal. Korelasi panjang teks-target r=0.032: panjang dakwaan bukan prediktor kuat, model harus mengandalkan substansi semantik riwayat_dakwaan."
+}
