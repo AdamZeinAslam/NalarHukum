@@ -1,0 +1,20 @@
+# Backend Dependencies for NalarHukum ML Inference Server
+# Python 3.13 compatible
+scikit-learn==1.6.1
+numpy>=1.26.0,<2.3.0
+scipy>=1.13.0
+pandas>=2.2.0
+xgboost==2.1.4
+lightgbm>=4.3.0
+catboost>=1.2.0
+joblib>=1.4.0
+
+# API Framework & Web Server
+fastapi>=0.110.0
+uvicorn[standard]>=0.28.0
+pydantic>=2.6.0
+python-dotenv>=1.0.0
+
+# Testing & HTTP Client
+pytest>=8.0.0
+httpx>=0.27.0

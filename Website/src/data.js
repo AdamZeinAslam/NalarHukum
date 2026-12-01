@@ -516,24 +516,24 @@
 
   /* ---------- Metrik evaluasi model ------------------------------------ */
   const MODEL_METRICS = {
-    dataset_total: 22630,
-    train_split: 15841,
-    val_split: 2263,
-    test_split: 4526,
-    avg_sentence_months: 18.4,
-    median_sentence_months: 14,
+    dataset_total: 21903,
+    train_split: 17522,
+    val_split: 2196,
+    test_split: 2185,
+    avg_sentence_months: 43.3,
+    median_sentence_months: 36,
     indo_bert: {
-      name: "Indo-LegalBERT Fine-Tuned",
-      type: "Transformer (Token Classification \u2192 Regression Head)",
-      mae: 3.7,
-      rmse: 5.4,
-      r2: 0.836,
-      params: "124M",
-      epochs: 6,
-      lr: "2e-5",
-      batch: 16,
-      max_len: 512,
-      seq_strategy: "Hierarchical chunking + attention pooling"
+      name: "Ensemble Blending V11_3way246",
+      type: "Multi-level Stacking Ensemble (XGB+LGBM+CatBoost+Ridge)",
+      mae: 6.346,
+      rmse: 10.571,
+      r2: 0.899,
+      params: "13 Base + 3 Meta-Learners",
+      epochs: "600 estimators",
+      lr: "0.05",
+      batch: "32",
+      max_len: "140k n-gram + 512 SVD",
+      seq_strategy: "TF-IDF + SVD (384/512) + 54 Fitur Linguistik Hukum"
     },
     baseline: {
       name: "TF-IDF + Ridge Regression",
@@ -541,15 +541,15 @@
       mae: 8.6,
       rmse: 11.9,
       r2: 0.512,
-      features: "50.000 n-gram TF-IDF",
+      features: "140.000 n-gram TF-IDF",
       solver: "Ridge (alpha=1.0)"
     },
     boosting: {
-      name: "Gradient Boosting Regressor",
-      type: "Baseline Ensemble (Dense hand-crafted features)",
-      mae: 6.9,
-      rmse: 9.8,
-      r2: 0.641
+      name: "Stacking v2 Meta-Learner",
+      type: "Ensemble Meta-Learner (Ridge alpha=30)",
+      mae: 6.411,
+      rmse: 10.774,
+      r2: 0.895
     }
   };
 

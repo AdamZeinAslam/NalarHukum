@@ -1,0 +1,56 @@
+# =============================================
+# NalarHukum — .gitignore
+# =============================================
+
+# --- Artefak Model ML (JANGAN di-commit, ukurannya besar) ---
+*.joblib
+*.npz
+*.pkl
+*.pickle
+*.cbm
+*.zip
+*.tar.gz
+
+# --- Python Virtual Environment ---
+server/.venv/
+.venv/
+venv/
+env/
+
+# --- Python Cache ---
+__pycache__/
+*.py[cod]
+*.pyo
+*$py.class
+.pytest_cache/
+.mypy_cache/
+
+# --- Environment Variables (Rahasia) ---
+server/.env
+.env
+.env.local
+.env.*.local
+
+# --- File Generated (bisa dibuat ulang) ---
+server/model_meta.json
+server/parity_sample.csv
+
+# --- Node.js ---
+node_modules/
+npm-debug.log*
+
+# --- Editor ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Log ---
+*.log
+logs/

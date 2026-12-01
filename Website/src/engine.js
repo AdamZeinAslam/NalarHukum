@@ -238,12 +238,10 @@
     return hits;
   }
 
-  /* =================== Simulasi Inference (Regressor) ================= */
+  /* =================== Simulasi Inference Lokal (Fallback) ============= */
 
-  /* Menghasilkan estimasi bulan + interval + atribusi fitur.
-     `opts.tuntutanBulan` (jika ada) menstabilkan prediksi saat menguji
-     dokumen dataset eksisting. */
-  function predictSentence(text, opts) {
+  /* Menghasilkan estimasi bulan + interval + atribusi fitur secara heuristik lokal. */
+  function predictSentenceLocal(text, opts) {
     opts = opts || {};
     var t0 = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
 
@@ -267,7 +265,7 @@
     features.push({ name: "Faktor memberatkan (" + agg.length + " indikator)", delta: aggDelta, kind: "agg" });
     features.push({ name: "Faktor meringankan (" + mit.length + " indikator)", delta: -mitDelta, kind: "mit" });
 
-    // Berat ringan narasi (proxy jumlah kata) — narasi panjang cenderung perkara kompleks
+    // Berat ringan narasi (proxy jumlah kata)
     var lengthAdj = 0;
     if (words > 0) {
       if (words < 80) lengthAdj = -base * 0.08;
@@ -277,19 +275,18 @@
 
     var raw = base + aggDelta - mitDelta + lengthAdj;
 
-    // Deteksi angka tuntutan & (opsional) dari parameter
+    // Deteksi angka tuntutan
     var tuntutan = opts.tuntutanBulan != null ? opts.tuntutanBulan : extractDurationMonths(fullText);
     var tuntutanUsed = null;
     if (tuntutan && tuntutan > 0) {
       tuntutanUsed = tuntutan;
-      // Model cenderung menjatuhkan lebih rendah dari tuntutan
       var target = tuntutan * (0.78 + Math.min(0.12, mit.length * 0.02));
       var blended = raw * 0.35 + target * 0.65;
       features.push({ name: "Sinyal tuntutan Penuntut Umum (" + tuntutan + " bln)", delta: blended - raw, kind: "tuntutan" });
       raw = blended;
     }
 
-    // Jitter deterministik agar keluaran stabil per teks (mimik bobot model)
+    // Jitter deterministik
     var h = 0;
     for (var i = 0; i < fullText.length; i++) { h = (h * 31 + fullText.charCodeAt(i)) % 100000; }
     var jitter = ((h % 100) / 100 - 0.5) * 1.6;
@@ -298,22 +295,18 @@
     var months = Math.max(1, Math.min(240, raw));
     months = Math.round(months * 10) / 10;
 
-    // Interval kepercayaan berbasis MAE model + ketidakpastian panjang teks
-    var mae = CFG.MODEL_METRICS.indo_bert.mae;
+    var mae = (CFG.MODEL_METRICS && CFG.MODEL_METRICS.indo_bert) ? CFG.MODEL_METRICS.indo_bert.mae : 6.35;
     var covFactor = words < 60 ? 1.8 : words < 200 ? 1.25 : 1.0;
     var margin = mae * covFactor;
     var low = Math.max(1, Math.round((months - margin) * 10) / 10);
     var high = Math.round((months + margin) * 10) / 10;
 
-    // Skor keyakinan relatif (heuristic, 0-100)
     var conf = 100 - Math.min(60, (margin / Math.max(6, months)) * 100);
     if (words < 60) conf -= 12;
     if (crime.score >= 2) conf += 6;
     conf = Math.max(35, Math.min(96, Math.round(conf)));
 
-    // Ambil kutipan pertimbangan penting (highlighting)
     var highlights = extractHighlights(fullText, [crimeType].concat(attributionTerms(agg, mit)));
-
     var t1 = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
 
     return {
@@ -330,9 +323,61 @@
       aggravating: agg,
       mitigating: mit,
       highlights: highlights,
+      source: "simulation",
+      modelVersion: "Simulasi Heuristik (Offline)",
+      tier: "offline_sim",
       latencyMs: Math.max(180, Math.round(240 + Math.random() * 260 + words * 0.35)),
-      computeMs: Math.max(0.6, Math.round((t1 - t0 + 0.4) * 10) / 10)
+      computeMs: Math.max(0.6, Math.round((t1 - t0 + 0.4) * 10) / 10),
+      warnings: ["Server backend tidak aktif. Hasil dihasilkan oleh mesin simulasi aturan lokal."]
     };
+  }
+
+  /* =================== Inferensi Utama (Asinkron REST / Fallback) ====== */
+
+  /* Memanggil FastAPI backend /predict secara asinkron.
+     Bila backend offline atau timeout, otomatis beralih ke simulasi lokal. */
+  async function predictSentence(text, opts) {
+    opts = opts || {};
+    var cfg = window.NALAR_CONFIG || {
+      API_BASE: "http://127.0.0.1:8000",
+      TIMEOUT_MS: 5000,
+      FORCE_OFFLINE: false
+    };
+
+    if (!cfg.FORCE_OFFLINE) {
+      try {
+        var controller = new AbortController();
+        var timer = setTimeout(function () { controller.abort(); }, cfg.TIMEOUT_MS || 5000);
+
+        var payload = {
+          text: text,
+          tuntutan_bulan: opts.tuntutanBulan != null ? Number(opts.tuntutanBulan) : null
+        };
+
+        var resp = await fetch(cfg.API_BASE + "/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          signal: controller.signal
+        });
+        clearTimeout(timer);
+
+        if (resp.ok) {
+          var data = await resp.json();
+          cfg.isOnline = true;
+          return data;
+        } else {
+          console.warn("[NalarEngine] Backend HTTP Error:", resp.status);
+          cfg.isOnline = false;
+        }
+      } catch (err) {
+        console.warn("[NalarEngine] Backend offline/timeout, beralih ke simulasi lokal:", err.message);
+        cfg.isOnline = false;
+      }
+    }
+
+    // Fallback ke simulasi lokal jika server tidak dapat diakses
+    return predictSentenceLocal(text, opts);
   }
 
   function attributionTerms(agg, mit) {

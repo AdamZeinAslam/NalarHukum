@@ -244,7 +244,7 @@
 
   var VIEW_META = {
     dashboard: { title: "Dashboard", sub: "Ringkasan dataset NalarHukum & performa model" },
-    predict: { title: "Prediksi Lama Hukuman (NLP)", sub: "Inferensi regresi Indo-LegalBERT dari naskah putusan" },
+    predict: { title: "Prediksi Lama Hukuman (NLP)", sub: "Inferensi regresi model Ensemble Blending V11 dari naskah putusan" },
     explorer: { title: "NalarHukum Explorer", sub: "Penjelajah dokumen putusan & struktur anotasi XML" },
     evaluation: { title: "Evaluasi Model", sub: "Metrik performa, sebaran aktual vs prediksi, & ekspor riset" },
     docs: { title: "Dokumentasi Riset", sub: "Metodologi, kontrak data, & panduan lintas tim" },
@@ -296,7 +296,7 @@
       '<div class="card">' +
         '<div class="card-head">' + iconBox("chart", "blue") +
           "<div><h3>Perbandingan Evaluasi Model</h3><p>MAE &amp; RMSE (satuan bulan) — semakin rendah semakin baik</p></div></div>" +
-        chartGroupedBars(["Baseline TF-IDF+Ridge", "Gradient Boosting", "Indo-LegalBERT FT"], [
+        chartGroupedBars(["Baseline TF-IDF+Ridge", "Stacking v2", "Ensemble Blend V11"], [
           { name: "MAE (bulan)", color: "#94A3B8", values: [M.baseline.mae, M.boosting.mae, M.indo_bert.mae] },
           { name: "RMSE (bulan)", color: "#047857", values: [M.baseline.rmse, M.boosting.rmse, M.indo_bert.rmse] }
         ], { unit: "Bulan", label: "Perbandingan MAE dan RMSE antar model" }) +
@@ -304,14 +304,14 @@
       "</div>" +
       '<div class="card">' +
         '<div class="card-head">' + iconBox("target", "emerald") +
-          "<div><h3>Ringkasan Metrik Model</h3><p>Indo-LegalBERT Fine-Tuned vs baseline</p></div>" +
-          '<div class="spacer"></div><span class="tag-pill">Regression Head</span></div>' +
+          "<div><h3>Ringkasan Metrik Model</h3><p>Ensemble Blend V11_3way246 vs baseline</p></div>" +
+          '<div class="spacer"></div><span class="tag-pill emerald">Best Model (Tier 1)</span></div>' +
         metricRow("MAE", M.indo_bert.mae, M.baseline.mae, "bulan", true) +
         metricRow("RMSE", M.indo_bert.rmse, M.baseline.rmse, "bulan", true) +
         metricRow("R²", M.indo_bert.r2, M.baseline.r2, "", false) +
         '<div class="divider"></div>' +
         '<div class="row wrap" style="justify-content:space-between">' +
-          '<span class="small muted">Base model: Indo-LegalBERT (' + M.indo_bert.params + " parameter)</span>" +
+          '<span class="small muted">Arsitektur: ' + M.indo_bert.name + " (" + M.indo_bert.params + ")</span>" +
           '<button class="btn btn-ghost" id="dash-to-eval">' + icon("arrow", 16) + " Detail Evaluasi</button>" +
         "</div>" +
       "</div>" +
@@ -584,8 +584,8 @@
     return parsed;
   }
 
-  /* Jalankan prediksi (dengan simulasi latensi inference) */
-  function runPrediction() {
+  /* Jalankan prediksi (dengan asinkron ML server / fallback lokal) */
+  async function runPrediction() {
     var textEl = $("#text-input");
     var raw = textEl.value.trim();
     if (!raw) { toast("Naskah masih kosong. Muat sampel atau tempel teks terlebih dahulu.", "warn"); return; }
@@ -601,19 +601,27 @@
     var modelText = (scenText && scenText.trim().length) ? scenText : raw;
 
     var doc = state.activeDocId ? CFG.DATASET.filter(function (d) { return d.id === state.activeDocId; })[0] : null;
-    var pred = ENGINE.predictSentence(modelText, { tuntutanBulan: doc ? doc.tuntutan_bulan : null });
 
-    var delay = Math.min(2200, Math.max(700, pred.latencyMs));
-    setTimeout(function () {
+    try {
+      var t0 = Date.now();
+      var pred = await ENGINE.predictSentence(modelText, { tuntutanBulan: doc ? doc.tuntutan_bulan : null });
+
       btn.disabled = false;
       btn.innerHTML = icon("play", 17) + " Jalankan Prediksi NLP";
       state.lastPrediction = { doc: doc, parsed: parsed, pred: pred, raw: raw, scenario: scen };
       renderResult(state.lastPrediction);
+
       window.NalarAuth.log("PREDICT",
         (doc ? doc.id : "naskah-manual") + " · " + fmtDec(pred.months, 1) + " bln · " +
         (scen ? scen.label : "Teks Utuh"));
-      toast("Prediksi selesai dalam " + (delay / 1000).toFixed(1) + " s.", "ok");
-    }, delay);
+
+      var srcTxt = pred.source === "model" ? "Model AI V11" : "Simulasi Offline";
+      toast("Prediksi selesai (" + srcTxt + ") dalam " + ((Date.now() - t0) / 1000).toFixed(1) + " s.", "ok");
+    } catch (err) {
+      btn.disabled = false;
+      btn.innerHTML = icon("play", 17) + " Jalankan Prediksi NLP";
+      toast("Terjadi kesalahan: " + err.message, "err");
+    }
   }
 
   function loadingResult() {
@@ -621,7 +629,7 @@
       '<div class="skeleton" style="height:14px;width:70%;margin-top:18px"></div>' +
       '<div class="skeleton" style="height:14px;width:50%;margin-top:10px"></div>' +
       '<div class="row" style="margin-top:18px;gap:10px"><span class="spinner navy"></span>' +
-      '<span class="small muted">Menjalankan forward pass Indo-LegalBERT (chunking 512 token, attention pooling)…</span></div></div>';
+      '<span class="small muted">Menjalankan inferensi Ensemble Stacking V11_3way246 (TF-IDF + SVD + XGB/LGBM/CatBoost)…</span></div></div>';
   }
 
   function renderResult(ctx) {
@@ -633,10 +641,14 @@
     var html = "";
 
     /* Hero hasil */
+    var badgeSource = pred.source === "model"
+      ? '<span class="tag-pill emerald" title="Inferensi Model AI Nyata"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#10b981;margin-right:4px"></span>Model AI (' + (pred.modelVersion || "V11") + ')</span>'
+      : '<span class="tag-pill amber" title="Inferensi Simulasi Offline"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#f59e0b;margin-right:4px"></span>Simulasi Offline</span>';
+
     html += '<div class="result-hero">' +
       '<div class="row between" style="position:relative;z-index:1">' +
         '<span class="rh-label">Estimasi Lama Hukuman</span>' +
-        '<span class="tag-pill ' + confColor + '">Keyakinan ' + pred.confidence + "%</span></div>" +
+        '<div class="row" style="gap:6px">' + badgeSource + '<span class="tag-pill ' + confColor + '">Keyakinan ' + pred.confidence + "%</span></div></div>" +
       '<div class="rh-value">' + fmtDec(pred.months, 1) + '<span class="unit">Bulan</span></div>' +
       '<div class="rh-conv">≈ ' + ym.text + "</div>" +
       '<div class="rh-range">Interval kepercayaan (±' + fmtDec(pred.margin, 1) + " bln, basis MAE): <b>" +
@@ -646,8 +658,20 @@
         '<span class="tag-pill blue">Jenis: ' + (pred.crimeType || "tidak terdeteksi") + "</span>" +
         '<span class="tag-pill slate">' + fmtNum(pred.words) + " kata dianalisis</span>" +
         '<span class="tag-pill slate">Fokus: ' + ENGINE.escapeHtml(ctx.scenario ? ctx.scenario.label : "Teks Utuh") + "</span>" +
+        (pred.tier ? '<span class="tag-pill slate">Tier: ' + pred.tier + '</span>' : '') +
       "</div>" +
     "</div>";
+
+    /* Banner transparansi leakage */
+    if (pred.warnings && pred.warnings.length) {
+      html += '<div class="card mt-16" style="border-left:4px solid #f59e0b;background:#fffbeb;padding:10px 14px;margin-bottom:0">' +
+        '<div class="row" style="gap:8px;align-items:center">' +
+          iconBox("shield", "amber") +
+          '<div style="font-size:12px;color:#92400e;line-height:1.4">' +
+            '<b>Catatan Transparansi Riset:</b> 33.64% dokumen perkara latih memuat indikator amar (kata putusan). Estimasi adalah referensi analisis berkas utuh.' +
+          '</div>' +
+        '</div></div>';
+    }
 
     /* Perbandingan tuntutan / prediksi / riil */
     html += '<div class="card mt-16"><div class="card-head">' + iconBox("scale2", "amber") +
@@ -1011,7 +1035,7 @@
     html += '<div class="grid cols-2 mt-16">' +
       '<div class="card"><div class="card-head">' + iconBox("chart", "blue") +
         "<div><h3>Perbandingan Model</h3><p>MAE &amp; RMSE (bulan) — lebih rendah lebih baik</p></div></div>" +
-        chartGroupedBars(["TF-IDF + Ridge", "Gradient Boosting", "Indo-LegalBERT FT"], [
+        chartGroupedBars(["Baseline Ridge", "Stacking v2", "Ensemble Blend V11"], [
           { name: "MAE", color: "#94A3B8", values: [M.baseline.mae, M.boosting.mae, M.indo_bert.mae] },
           { name: "RMSE", color: "#047857", values: [M.baseline.rmse, M.boosting.rmse, M.indo_bert.rmse] }
         ], { unit: "Bulan", label: "Perbandingan model" }) +
@@ -1019,16 +1043,16 @@
       '<div class="card"><div class="card-head">' + iconBox("target", "emerald") +
         "<div><h3>R² Score per Model</h3><p>Mendekati 1,0 = semakin baik</p></div></div>" +
         chartHBar([
-          { label: "Indo-LegalBERT FT", value: M.indo_bert.r2, color: "#059669", max: 1 },
-          { label: "Gradient Boosting", value: M.boosting.r2, color: "#D97706", max: 1 },
-          { label: "TF-IDF + Ridge", value: M.baseline.r2, color: "#94A3B8", max: 1 }
+          { label: "Ensemble Blend V11", value: M.indo_bert.r2, color: "#059669", max: 1 },
+          { label: "Stacking v2", value: M.boosting.r2, color: "#D97706", max: 1 },
+          { label: "Baseline Ridge", value: M.baseline.r2, color: "#94A3B8", max: 1 }
         ]) +
         '<div class="divider"></div>' +
         '<div class="grid cols-2" style="gap:10px">' +
           infoTile("Split data", fmtNum(M.train_split) + " / " + fmtNum(M.val_split) + " / " + fmtNum(M.test_split)) +
-          infoTile("Input max length", M.indo_bert.max_len + " token") +
-          infoTile("Epochs", M.indo_bert.epochs + " (early stop)") +
-          infoTile("Learning rate", M.indo_bert.lr) +
+          infoTile("Pipeline features", M.indo_bert.max_len) +
+          infoTile("Estimators", M.indo_bert.epochs) +
+          infoTile("Model Ensemble", M.indo_bert.params) +
         "</div>" +
       "</div>" +
     "</div>";
@@ -1058,6 +1082,16 @@
         "angka pada panel ini dihitung ulang dari <em>scatter</em> sub-sampel uji untuk keperluan QA cepat.</p>" +
       "</div>" +
     "</div>";
+
+    html += '<div class="card mt-16" style="border-left:4px solid #f59e0b;background:#fffbeb;padding:14px 18px;">' +
+      '<div class="row" style="gap:12px;align-items:flex-start;">' +
+        iconBox("shield", "amber") +
+        '<div><h4 style="margin:0 0 6px 0;color:#92400e;font-size:14px;">Audit Keterbatasan Data (Data Leakage Audit)</h4>' +
+        '<p class="small" style="color:#78350f;margin:0;line-height:1.5;">' +
+        'Berdasarkan audit otomatis terhadap dataset latih (17.522 perkara), ditemukan bahwa <b>33.64% dokumen riwayat dakwaan</b> mengandung indikator frasa amar ("mengadili" atau "menjatuhkan pidana"). ' +
+        'Performa tinggi model (R² 0.899 / MAE 6.35 bulan) menunjukkan kemampuan penelaahan dokumen secara komprehensif, namun tidak boleh diklaim sebagai prediksi pra-putusan murni.' +
+        '</p></div>' +
+      '</div></div>';
 
     html += '<div class="card mt-16"><div class="row wrap" style="gap:10px;justify-content:space-between">' +
       "<div><h3 style='font-size:15px'>Export Laporan Evaluasi</h3>" +
@@ -1125,12 +1159,12 @@
         '<p class="small" style="line-height:1.75;color:var(--slate-600)">' +
         "Aplikasi ini membantu akademisi, praktisi hukum, dan peneliti menelaah dokumen putusan " +
         "perkara pidana umum Indonesia. Naskah diurai menjadi <strong>11 struktur anotasi XML</strong>, " +
-        "lalu lama hukuman (bulan) diestimasi menggunakan model <strong>Indo-LegalBERT Fine-Tuned</strong> " +
-        "dengan regression head.</p>" +
+        "lalu lama hukuman (bulan) diestimasi menggunakan model <strong>Ensemble Blending V11_3way246</strong> " +
+        "berbasis multi-level stacking regressor.</p>" +
         '<div class="divider"></div>' +
         '<dl class="kv">' +
           "<dt>Dataset</dt><dd>NalarHukum (" + fmtNum(M.dataset_total) + " putusan)</dd>" +
-          "<dt>Base model</dt><dd>Indo-LegalBERT (" + M.indo_bert.params + ")</dd>" +
+          "<dt>Pipeline</dt><dd>" + M.indo_bert.name + "</dd>" +
           "<dt>Arsitektur</dt><dd>" + M.indo_bert.type + "</dd>" +
           "<dt>Strategi sekuens</dt><dd>" + M.indo_bert.seq_strategy + "</dd>" +
           "<dt>Target output</dt><dd>lama_hukuman (bulan, kontinu)</dd>" +
@@ -1373,7 +1407,7 @@
       box.innerHTML = '<span class="tag-pill">' + icon("check", 13) + " Model siap</span>" +
         (can("view.predict") ? '<button class="btn btn-primary" data-tb="predict">' + icon("brain", 16) + " Prediksi Baru</button>" : "");
     } else if (view === "predict") {
-      box.innerHTML = '<span class="tag-pill blue">Indo-LegalBERT FT</span>' +
+      box.innerHTML = '<span class="tag-pill blue">Ensemble Blend V11</span>' +
         '<span class="tag-pill slate">MAE ±' + fmtDec(CFG.MODEL_METRICS.indo_bert.mae, 1) + " bln</span>";
     } else if (view === "explorer") {
       box.innerHTML = '<span class="tag-pill">' + CFG.DATASET.length + " dokumen demo</span>" +
@@ -1454,7 +1488,7 @@
       "<h1>NalarHukum</h1>" +
       "<div class='muted'>Laporan otomatis · " + new Date().toLocaleString("id-ID") + "</div>" +
       sections +
-      "<div class='disc'><b>Disclaimer:</b> Hasil prediksi bersifat estimasi/referensi awal berbasis NLP (Indo-LegalBERT Fine-Tuned) dan TIDAK menggantikan kewenangan atau pertimbangan hakim.</div>" +
+      "<div class='disc'><b>Disclaimer:</b> Hasil prediksi bersifat estimasi/referensi awal berbasis Machine Learning (Ensemble Blending V11_3way246) dan TIDAK menggantikan kewenangan atau pertimbangan hakim.</div>" +
       "<script>window.onload=function(){setTimeout(function(){window.print();},350);};<\/script>" +
       "</body></html>";
     return html;
@@ -1511,15 +1545,15 @@
     if (!can("action.export")) { toast("Ekspor hanya tersedia untuk Admin/Peneliti.", "err"); return; }
     var M = CFG.MODEL_METRICS;
     var s = "<h2>Ringkasan Metrik</h2><table><tr><th>Model</th><th>MAE (bln)</th><th>RMSE (bln)</th><th>R²</th></tr>" +
-      row("Indo-LegalBERT Fine-Tuned", M.indo_bert) +
-      row("Gradient Boosting", M.boosting) +
+      row("Ensemble Blending V11_3way246", M.indo_bert) +
+      row("Stacking v2 Meta-Learner", M.boosting) +
       row("TF-IDF + Ridge (baseline)", M.baseline) + "</table>";
     s += "<h2>Konfigurasi Data</h2><table>" +
       "<tr><th>Total dokumen</th><td>" + fmtNum(M.dataset_total) + "</td></tr>" +
       "<tr><th>Train / Val / Test</th><td>" + fmtNum(M.train_split) + " / " + fmtNum(M.val_split) + " / " + fmtNum(M.test_split) + "</td></tr>" +
-      "<tr><th>Base model</th><td>Indo-LegalBERT (" + M.indo_bert.params + ")</td></tr>" +
-      "<tr><th>Max length</th><td>" + M.indo_bert.max_len + " token</td></tr>" +
-      "<tr><th>Epochs / LR</th><td>" + M.indo_bert.epochs + " / " + M.indo_bert.lr + "</td></tr></table>";
+      "<tr><th>Pipeline Model</th><td>" + M.indo_bert.name + " (" + M.indo_bert.params + ")</td></tr>" +
+      "<tr><th>Max features</th><td>" + M.indo_bert.max_len + "</td></tr>" +
+      "<tr><th>Estimators / LR</th><td>" + M.indo_bert.epochs + " / " + M.indo_bert.lr + "</td></tr></table>";
     s += "<h2>Distribusi Lama Hukuman</h2><table><tr><th>Rentang (bulan)</th><th>Jumlah</th></tr>" +
       CFG.SENTENCE_DISTRIBUTION.map(function (d) { return "<tr><td>" + d.bin + "</td><td>" + fmtNum(d.count) + "</td></tr>"; }).join("") + "</table>";
     s += "<h2>Sebaran Test Set (Actual vs Predicted)</h2><table><tr><th>#</th><th>Riil (bln)</th><th>Prediksi (bln)</th><th>Galat</th></tr>" +
