@@ -48,8 +48,30 @@ class ModelRegistry:
         self.is_initialized: bool = False
 
     def load_all(self):
-        """Memuat seluruh berkas artefak dan menentukan tier yang aktif."""
+        """Memuat konfigurasi/artefak dan menentukan tier yang aktif."""
         t0 = time.time()
+        self.found_files = []
+        self.missing_files = []
+
+        if settings.PREDICTION_ENGINE == "llm_hybrid":
+            # Mode Hybrid v2: tidak memuat 22 file joblib v1 yang lambat; cukup audit keberadaan berkas
+            if os.path.isdir(self.artifacts_dir):
+                for fname in REQUIRED_ARTIFACTS:
+                    fpath = os.path.join(self.artifacts_dir, fname)
+                    if os.path.exists(fpath):
+                        self.found_files.append(fname)
+                    else:
+                        self.missing_files.append(fname)
+            else:
+                self.missing_files = list(REQUIRED_ARTIFACTS)
+
+            has_api = bool((settings.GEMINI_API_KEY or "").strip() or (settings.GROQ_API_KEY or "").strip())
+            self.active_tier = "llm_hybrid" if has_api else "rule_hybrid_fallback"
+            self.is_initialized = True
+            elapsed = round((time.time() - t0) * 1000, 1)
+            logger.info(f"ModelRegistry initialized (Hybrid v2). Active Tier: {self.active_tier} ({elapsed}ms)")
+            return
+
         logger.info(f"Memuat artefak dari: {self.artifacts_dir}")
 
         if not os.path.isdir(self.artifacts_dir):
@@ -192,6 +214,10 @@ class ModelRegistry:
         if not self.is_initialized:
             self.load_all()
 
+        if settings.PREDICTION_ENGINE == "llm_hybrid":
+            import llm_predictor
+            return llm_predictor.predict_hybrid(req)
+
         if self.active_tier == "unavailable":
             raise RuntimeError("Model belum siap atau artefak penting tidak ditemukan.")
 
@@ -316,11 +342,6 @@ class ModelRegistry:
         latency_ms = round((t_total_end - t0) * 1000, 1)
 
         warnings = []
-        if "33.64%" in "33.64% dokumen":
-            warnings.append(
-                "Model dilatih dengan riwayat_dakwaan yang memuat 33.64% frasa amar putusan. "
-                "Gunakan hasil ini sebagai referensi telaah dokumen utuh."
-            )
 
         return PredictResponse(
             months=rounded_months,

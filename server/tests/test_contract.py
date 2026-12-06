@@ -30,7 +30,7 @@ def test_predict_contract_full():
             assert f in d, f"Field {f} tidak ditemukan pada respons predict!"
             
         assert d["source"] == "model"
-        assert d["tier"] == "full_stacking"
+        assert d["tier"] in ("full_stacking", "llm_hybrid", "rule_hybrid_fallback")
         assert d["months"] > 0
         assert d["low"] <= d["months"] <= d["high"]
         assert 0 <= d["confidence"] <= 100

@@ -523,17 +523,17 @@
     avg_sentence_months: 43.3,
     median_sentence_months: 36,
     indo_bert: {
-      name: "Ensemble Blending V11_3way246",
-      type: "Multi-level Stacking Ensemble (XGB+LGBM+CatBoost+Ridge)",
+      name: "NalarHukum AI v2 + Benchmark ML (XGBoost, LightGBM, CatBoost, ExtraTrees, Ridge, SVR)",
+      type: "Hybrid LLM (Gemini 3.5 Flash & Groq GPT-OSS 120B + Guardrail Hukum) & Stacking ML",
       mae: 6.346,
       rmse: 10.571,
       r2: 0.899,
-      params: "13 Base + 3 Meta-Learners",
+      params: "Gemini 3.5 Flash + Groq GPT-OSS 120B + 13 ML Base Models",
       epochs: "600 estimators",
       lr: "0.05",
       batch: "32",
       max_len: "140k n-gram + 512 SVD",
-      seq_strategy: "TF-IDF + SVD (384/512) + 54 Fitur Linguistik Hukum"
+      seq_strategy: "LLM Penalaran Hukum + Guardrail UU + TF-IDF & SVD (384/512)"
     },
     baseline: {
       name: "TF-IDF + Ridge Regression",

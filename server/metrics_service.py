@@ -115,7 +115,7 @@ class MetricsService:
         })
 
         self._cached_response = MetricsResponse(
-            best_model=settings.MODEL_VERSION,
+            best_model="V11_3way246",
             test_metrics=test_metrics,
             comparison_table=comparison_items,
             leakage_audit=leakage_info,

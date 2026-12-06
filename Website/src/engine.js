@@ -345,9 +345,10 @@
     };
 
     if (!cfg.FORCE_OFFLINE) {
+      var timer = null;
       try {
         var controller = new AbortController();
-        var timer = setTimeout(function () { controller.abort(); }, cfg.TIMEOUT_MS || 5000);
+        timer = setTimeout(function () { controller.abort(); }, cfg.TIMEOUT_MS || 20000);
 
         var payload = {
           text: text,
@@ -371,6 +372,7 @@
           cfg.isOnline = false;
         }
       } catch (err) {
+        if (timer) clearTimeout(timer);
         console.warn("[NalarEngine] Backend offline/timeout, beralih ke simulasi lokal:", err.message);
         cfg.isOnline = false;
       }
@@ -407,10 +409,10 @@
     return {
       meta: {
         app: "NalarHukum",
-        engine: "Indo-LegalBERT Fine-Tuned (Regression Simulation)",
+        engine: (payload.prediction && payload.prediction.modelVersion) || "NalarHukum AI (Gemini 3.5 Flash / Groq GPT-OSS 120B + Guardrail Hukum)",
         generated_at: new Date().toISOString(),
         disclaimer:
-          "Hasil prediksi bersifat estimasi/referensi awal berbasis NLP dan TIDAK " +
+          "Hasil prediksi bersifat estimasi/referensi awal berbasis AI & logika hukum Indonesia dan TIDAK " +
           "menggantikan kewenangan atau pertimbangan hakim."
       },
       model: CFG.MODEL_METRICS.indo_bert,
@@ -426,6 +428,7 @@
     parseDocument: parseDocument,
     buildScenarioText: buildScenarioText,
     predictSentence: predictSentence,
+    predictSentenceLocal: predictSentenceLocal,
     monthToYearMonth: monthToYearMonth,
     bulanKeKata: bulanKeKata,
     manualReadEstimate: manualReadEstimate,

@@ -33,8 +33,20 @@ class Settings:
         "*"
     ]
 
+    # Prediction Engine Mode: "llm_hybrid" (Gemini -> Groq -> Rule Fallback) | "legacy_v1"
+    PREDICTION_ENGINE: str = os.getenv("PREDICTION_ENGINE", "llm_hybrid")
+
+    # Free LLM API Providers (opsional, fallback otomatis ke rule-based lokal jika kosong)
+    GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
+    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
+    GEMINI_FALLBACK_MODEL: str = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite")
+    GROQ_API_KEY: str = os.getenv("GROQ_API_KEY", "")
+    GROQ_MODEL: str = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+    GROQ_FALLBACK_MODEL: str = os.getenv("GROQ_FALLBACK_MODEL", "openai/gpt-oss-20b")
+    LLM_TIMEOUT_SEC: float = float(os.getenv("LLM_TIMEOUT_SEC", "20.0"))
+
     # Model & Pipeline Defaults
-    MODEL_VERSION: str = "V11_3way246"
+    MODEL_VERSION: str = "NH-v2-Hybrid" if PREDICTION_ENGINE == "llm_hybrid" else "V11_3way246"
     DEFAULT_TIER: str = os.getenv("MODEL_TIER", "full_stacking")
     TARGET_CLIP_MIN: float = 0.2
     TARGET_CLIP_MAX: float = 240.0

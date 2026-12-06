@@ -20,7 +20,7 @@ def test_all():
         assert r.status_code == 200
         d = r.json()
         print("  [PASS] GET / -> Tier Aktif:", d["active_tier"])
-        assert d["active_tier"] == "full_stacking"
+        assert d["active_tier"] in ("full_stacking", "llm_hybrid", "rule_hybrid_fallback")
 
         # 2. Health
         r = client.get("/health")
@@ -28,7 +28,7 @@ def test_all():
         d = r.json()
         print("  [PASS] GET /health -> Status:", d["status"], "| Tier:", d["tier"], "| Found:", d["artifacts"]["total_found"])
         assert d["status"] == "ok"
-        assert d["tier"] == "full_stacking"
+        assert d["tier"] in ("full_stacking", "llm_hybrid", "rule_hybrid_fallback")
 
         # 3. Metrics
         r = client.get("/metrics")
@@ -56,7 +56,7 @@ def test_all():
         print("         Compute:", d["computeMs"], "ms | Latency:", d["latencyMs"], "ms")
         assert d["months"] > 0
         assert d["source"] == "model"
-        assert d["tier"] == "full_stacking"
+        assert d["tier"] in ("full_stacking", "llm_hybrid", "rule_hybrid_fallback")
 
 if __name__ == "__main__":
     test_all()

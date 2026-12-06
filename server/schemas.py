@@ -37,6 +37,9 @@ class PredictResponse(BaseModel):
     latencyMs: float = 0.0
     computeMs: float = 0.0
     warnings: List[str] = []
+    statutoryBounds: Optional[Dict[str, Any]] = None
+    reasoning: Optional[str] = None
+    providerUsed: Optional[str] = None
 
 # ==================== Health Schemas ====================
 
@@ -53,6 +56,7 @@ class HealthResponse(BaseModel):
     sklearn_version: str
     artifacts: ArtifactAuditItem
     warnings: List[str] = []
+    models: Optional[Dict[str, Any]] = None
 
 # ==================== Metrics Schemas ====================
 

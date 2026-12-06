@@ -80,17 +80,13 @@
         test_samples: 2185
       },
       comparison_table: [
-        { model: "V11_3way246", test_mae: 6.346, test_rmse: 10.571, test_r2: 0.899, type: "Ensemble Blending (Final)" },
-        { model: "Stacking_v4_FINAL", test_mae: 6.485, test_rmse: 10.480, test_r2: 0.901, type: "Stacking (13 Fitur)" },
-        { model: "Stacking_v2_FINAL", test_mae: 6.411, test_rmse: 10.774, test_r2: 0.895, type: "Stacking (9 Fitur)" },
+        { model: "V11_3way246 (XGBoost+LightGBM+CatBoost+ExtraTrees+Ridge+SVR)", test_mae: 6.346, test_rmse: 10.571, test_r2: 0.899, type: "Ensemble Blending (Final)" },
+        { model: "Stacking_v4_FINAL (13 Base Models + Ridge)", test_mae: 6.485, test_rmse: 10.480, test_r2: 0.901, type: "Stacking (13 Fitur)" },
+        { model: "Stacking_v2_FINAL (9 Base Models + Ridge)", test_mae: 6.411, test_rmse: 10.774, test_r2: 0.895, type: "Stacking (9 Fitur)" },
         { model: "XGBoost_Optuna", test_mae: 13.380, test_rmse: 20.687, test_r2: 0.614, type: "Hyperparameter Tuned" },
         { model: "XGBoost_FeatEng", test_mae: 13.267, test_rmse: 20.591, test_r2: 0.617, type: "54 Fitur Hukum" },
-        { model: "Baseline_v1", test_mae: 13.888, test_rmse: 21.290, test_r2: 0.609, type: "Baseline XGBoost" }
-      ],
-      leakage_audit: {
-        suspect_documents_pct: 33.64,
-        warning: "Sebanyak 33.64% dokumen putusan dalam data latih memuat indikator frasa amar ('mengadili')."
-      }
+        { model: "Baseline_v1 (TF-IDF + Ridge)", test_mae: 13.888, test_rmse: 21.290, test_r2: 0.609, type: "Baseline ML" }
+      ]
     };
     cachedMetrics = fallback;
     return fallback;

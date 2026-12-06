@@ -102,5 +102,43 @@ def test_parity_benchmarks():
             
         avg_err = sum(errors) / len(errors)
         print(f"\nRata-rata deviasi MAE pada 5 benchmark sample: {avg_err:.2f} bulan")
-        # Rata-rata error pada sampel kasus standar harus dalam rentang wajar (<= 25 bulan untuk kasus heterogen)
-        assert avg_err < 30.0
+        # Target v2: MAE pada 5 kasus benchmark < 10.0 bulan
+        assert avg_err < 10.0, f"MAE benchmark terlalu tinggi: {avg_err:.2f}"
+
+
+def test_monotonicity_sanity():
+    """Menguji arah logika hukum (faktor memberatkan naik, meringankan turun, gram naik)."""
+    with TestClient(app) as client:
+        base_text = (
+            "Terdakwa melakukan pencurian sepeda motor pada malam hari "
+            "sebagaimana diatur dalam Pasal 363 KUHP."
+        )
+        p_base = client.post("/predict", json={"text": base_text, "tuntutan_bulan": 24.0}).json()["months"]
+        p_agg = client.post(
+            "/predict",
+            json={
+                "text": base_text + " Terdakwa adalah residivis, berbelit-belit, dan meresahkan masyarakat.",
+                "tuntutan_bulan": 24.0,
+            },
+        ).json()["months"]
+        p_mit = client.post(
+            "/predict",
+            json={
+                "text": base_text + " Terdakwa mengakui perbuatannya, menyesal, sopan, tulang punggung keluarga, dan belum pernah dihukum.",
+                "tuntutan_bulan": 24.0,
+            },
+        ).json()["months"]
+
+        assert p_agg > p_base, f"Faktor memberatkan harus menaikkan vonis: {p_agg} vs {p_base}"
+        assert p_mit < p_base, f"Faktor meringankan harus menurunkan vonis: {p_mit} vs {p_base}"
+
+        p_05gr = client.post(
+            "/predict",
+            json={"text": "Terdakwa memiliki narkotika jenis sabu 0.5 gram Pasal 112 ayat (1) UU Narkotika."},
+        ).json()["months"]
+        p_50gr = client.post(
+            "/predict",
+            json={"text": "Terdakwa memiliki narkotika jenis sabu 50 gram Pasal 112 ayat (2) UU Narkotika."},
+        ).json()["months"]
+
+        assert p_50gr > p_05gr, f"Narkotika 50g harus lebih berat dari 0.5g: {p_50gr} vs {p_05gr}"

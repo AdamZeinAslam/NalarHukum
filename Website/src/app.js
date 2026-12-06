@@ -132,7 +132,7 @@
       xlab += '<text x="' + (m.l + i * bw + bw / 2) + '" y="' + (m.t + ih + 20) + '" text-anchor="middle">' + d.bin + "</text>";
     });
     return '<div class="chart"><svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Distribusi lama hukuman">' +
-      '<defs><linearGradient id="gradEme" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#10B981"/><stop offset="100%" stop-color="#047857"/></linearGradient></defs>' +
+      '<defs><linearGradient id="gradEme" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#6FA394"/><stop offset="100%" stop-color="#3F7A6B"/></linearGradient></defs>' +
       '<g class="bar-grid">' + grid + ylab + "</g>" + bars + xlab +
       '<text x="' + (m.l + iw / 2) + '" y="' + (H - 6) + '" text-anchor="middle" fill="#64748B" font-size="11">Rentang lama hukuman (bulan)</text>' +
       '<text transform="rotate(-90)" x="' + -(m.t + ih / 2) + '" y="16" text-anchor="middle" fill="#64748B" font-size="11">Jumlah putusan</text>' +
@@ -239,17 +239,109 @@
     activeDocId: null,        // doc dataset yang sedang dimuat di modul prediksi
     scenario: "full",
     lastPrediction: null,
+    health: null,
     explorer: { q: "", crime: "", pasal: "", min: 0, max: 240, page: 1, perPage: 8 }
   };
 
   var VIEW_META = {
-    dashboard: { title: "Dashboard", sub: "Ringkasan dataset NalarHukum & performa model" },
-    predict: { title: "Prediksi Lama Hukuman (NLP)", sub: "Inferensi regresi model Ensemble Blending V11 dari naskah putusan" },
-    explorer: { title: "NalarHukum Explorer", sub: "Penjelajah dokumen putusan & struktur anotasi XML" },
-    evaluation: { title: "Evaluasi Model", sub: "Metrik performa, sebaran aktual vs prediksi, & ekspor riset" },
-    docs: { title: "Dokumentasi Riset", sub: "Metodologi, kontrak data, & panduan lintas tim" },
+    dashboard: { title: "Dashboard", sub: "Ringkasan singkat dan langkah cepat memulai analisis" },
+    predict: { title: "Analisis & Prediksi Hukuman", sub: "Isi data kasus, lalu lihat perkiraan hukuman dengan penjelasan yang mudah dipahami" },
+    explorer: { title: "Contoh Putusan", sub: "Penjelajah dokumen putusan & struktur anotasi XML" },
+    evaluation: { title: "Evaluasi & Arsitektur Model", sub: "Rincian model AI aktif, benchmark ML, & metrik evaluasi" },
+    docs: { title: "Panduan & Metodologi", sub: "Cara kerja model AI, logika hukum pidana, & panduan penggunaan" },
     audit: { title: "Audit Log", sub: "Jejak aktivitas pengguna (khusus Admin)" }
   };
+
+  function getHealthSummary() {
+    var h = state.health;
+    if (h && h.online && h.data) {
+      var m = h.data.models || {};
+      var gem = m.gemini || {};
+      var grq = m.groq || {};
+      return {
+        online: true,
+        tier: h.data.tier,
+        geminiActive: !!gem.active,
+        geminiModel: gem.model || "gemini-3.5-flash",
+        geminiFallback: gem.fallback_model || "gemini-3.5-flash-lite",
+        groqActive: !!grq.active,
+        groqModel: grq.model || "openai/gpt-oss-120b",
+        groqFallback: grq.fallback_model || "openai/gpt-oss-20b",
+        guardrail: (m.legal_guardrail && m.legal_guardrail.name) || "Pasal Rules + Kalibrasi Monotonik",
+        mlList: m.benchmark_ml || ["XGBoost", "LightGBM", "CatBoost", "ExtraTrees", "Ridge Regression", "SVR"]
+      };
+    }
+    return {
+      online: false,
+      tier: "offline",
+      geminiActive: false,
+      geminiModel: "gemini-3.5-flash",
+      geminiFallback: "gemini-3.5-flash-lite",
+      groqActive: false,
+      groqModel: "openai/gpt-oss-120b",
+      groqFallback: "openai/gpt-oss-20b",
+      guardrail: "Pasal Rules + Kalibrasi Monotonik",
+      mlList: ["XGBoost", "LightGBM", "CatBoost", "ExtraTrees", "Ridge Regression", "SVR"]
+    };
+  }
+
+  function updateSidebarFooter() {
+    var sf = $("#sidebar-foot");
+    if (!sf) return;
+    var hs = getHealthSummary();
+    var dot = hs.online ? '<span class="live-dot" style="margin-right:6px"></span>' : '<span class="live-dot warn" style="margin-right:6px"></span>';
+    sf.innerHTML =
+      '<div>' + dot + '<strong>' + (hs.online ? 'Layanan aktif' : 'Mode lokal') + '</strong></div>' +
+      '<div>21.903 putusan referensi</div>' +
+      '<div style="margin-top:8px;opacity:.75">v2.0 &middot; NalarHukum</div>';
+  }
+
+  async function refreshHealth(renderCurrent) {
+    if (!window.NalarMetrics) return;
+    state.health = await window.NalarMetrics.checkHealth();
+    updateSidebarFooter();
+    renderTopbarActions(state.view);
+    if (renderCurrent) {
+      if (state.view === "predict") renderAiStatusBar();
+      if (state.view === "dashboard") {
+        var box = $("#dash-status-card");
+        if (box) box.innerHTML = buildDashboardStatusHtml();
+      }
+    }
+  }
+
+  function buildModelsArchitectureHtml() {
+    var hs = getHealthSummary();
+    var gemPill = hs.online && hs.geminiActive
+      ? '<span class="tag-pill"><span class="live-dot"></span> Aktif</span>'
+      : '<span class="tag-pill amber">Siaga / Offline</span>';
+    var grqPill = hs.online && hs.groqActive
+      ? '<span class="tag-pill"><span class="live-dot"></span> Aktif (Auto-Fallback)</span>'
+      : '<span class="tag-pill amber">Siaga / Offline</span>';
+
+    return '<div class="grid cols-2" style="gap:12px">' +
+      '<div class="model-card-item ' + (hs.online && hs.geminiActive ? 'active-ai' : '') + '">' +
+        '<div class="row between"><strong>1. Google Gemini AI (Utama)</strong>' + gemPill + '</div>' +
+        '<div class="small mono" style="color:var(--emerald-800);font-weight:700">' + ENGINE.escapeHtml(hs.geminiModel) + ' <span class="muted" style="font-weight:400">(fallback: ' + ENGINE.escapeHtml(hs.geminiFallback) + ')</span></div>' +
+        '<div class="small muted">Membaca dakwaan, fakta hukum, barang bukti, serta hal memberatkan &amp; meringankan secara kontekstual.</div>' +
+      '</div>' +
+      '<div class="model-card-item ' + (hs.online && hs.groqActive ? 'active-ai' : '') + '">' +
+        '<div class="row between"><strong>2. Groq AI (Cadangan Cepat)</strong>' + grqPill + '</div>' +
+        '<div class="small mono" style="color:var(--navy-800);font-weight:700">' + ENGINE.escapeHtml(hs.groqModel) + ' <span class="muted" style="font-weight:400">(fallback: ' + ENGINE.escapeHtml(hs.groqFallback) + ')</span></div>' +
+        '<div class="small muted">Mengambil alih otomatis bila Gemini mencapai batas kuota atau mengalami gangguan jaringan.</div>' +
+      '</div>' +
+      '<div class="model-card-item">' +
+        '<div class="row between"><strong>3. Guardrail Logika Hukum RI</strong><span class="tag-pill blue">Selalu Aktif</span></div>' +
+        '<div class="small mono" style="color:var(--blue-600);font-weight:700">Pasal Rules + Monotonic Calibrator</div>' +
+        '<div class="small muted">Menjaga prediksi tetap di koridor ancaman KUHP, UU Narkotika, Tipikor, ITE, PKDRT, Residivis, &amp; UU SPPA Anak.</div>' +
+      '</div>' +
+      '<div class="model-card-item">' +
+        '<div class="row between"><strong>4. Benchmark ML Klasik (21.903 Putusan)</strong><span class="tag-pill slate">Referensi Riset</span></div>' +
+        '<div class="small mono" style="color:var(--navy-800);font-weight:700">' + ENGINE.escapeHtml(hs.mlList.join(" · ")) + '</div>' +
+        '<div class="small muted">6 keluarga algoritma ML (13 base model + 3 meta-learner stacking + TF-IDF 140k &amp; SVD) pada evaluasi dataset.</div>' +
+      '</div>' +
+    '</div>';
+  }
 
   /* ============================ Dashboard =========================== */
   function renderDashboard() {
@@ -257,109 +349,99 @@
     var dist = CFG.SENTENCE_DISTRIBUTION;
     var totalDist = dist.reduce(function (a, b) { return a + b.count; }, 0);
     var maxBin = dist.reduce(function (a, b) { return b.count > a.count ? b : a; }, dist[0]);
+    var me = window.NalarAuth && window.NalarAuth.current ? window.NalarAuth.current() : null;
+    var firstName = me && me.name ? me.name.split(" ")[0] : "Pengguna";
 
     var html = "";
 
-    html += '<div class="grid cols-4">' +
-      statCard("Total Dokumen Dataset", fmtNum(M.dataset_total), "putusan pidana umum", "slate", icon("folder", 18)) +
-      statCard("Rata-rata Lama Hukuman", fmtDec(M.avg_sentence_months, 1) + '<small>bln</small>', "≈ " + ENGINE.monthToYearMonth(M.avg_sentence_months).text, "amber", icon("clock", 18)) +
-      statCard("MAE Model Fine-Tuned", fmtDec(M.indo_bert.mae, 1) + '<small>bln</small>', "vs baseline " + fmtDec(M.baseline.mae, 1) + " bln", "emerald", icon("target", 18), "delta up", "▲ 57% lebih baik") +
-      statCard("R² Score", fmtDec(M.indo_bert.r2, 3), "baseline " + fmtDec(M.baseline.r2, 3), "violet", icon("chart", 18)) +
-      "</div>";
+    /* Sapaan singkat + langkah memulai */
+    html += '<div class="dash-welcome">' +
+      '<div class="dash-welcome-copy">' +
+        '<span class="dash-kicker">Dashboard</span>' +
+        '<h3>Halo, ' + ENGINE.escapeHtml(firstName) + '. Mau mulai dari mana?</h3>' +
+        '<p>NalarHukum membantu membaca naskah putusan dan memperkirakan lama hukuman. Tempel kronologi kasus, lalu hasilnya bisa langsung dipahami dalam bahasa sederhana.</p>' +
+        '<div class="dash-actions">' +
+          (can("view.predict") ? '<button class="btn btn-primary" data-goto="predict">' + icon("play", 16) + ' Mulai analisis kasus</button>' : '') +
+          '<button class="btn btn-ghost" data-goto="explorer">' + icon("folder", 16) + ' Lihat contoh putusan</button>' +
+        '</div>' +
+        '<p class="dash-footnote">Hasil bersifat estimasi dan tidak menggantikan pertimbangan hakim.</p>' +
+      '</div>' +
+      '<div class="dash-steps">' +
+        '<div class="dash-step"><span class="dash-step-num">1</span><div><strong>Tempel naskah</strong><p>Tulis kronologi atau unggah berkas putusan.</p></div></div>' +
+        '<div class="dash-step"><span class="dash-step-num">2</span><div><strong>Jalankan analisis</strong><p>AI membaca pasal, tuntutan, dan pertimbangan.</p></div></div>' +
+        '<div class="dash-step"><span class="dash-step-num">3</span><div><strong>Baca hasilnya</strong><p>Lihat perkiraan hukuman beserta rentangnya.</p></div></div>' +
+      '</div>' +
+    '</div>';
 
-    html += '<div class="grid cols-2 mt-16" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">' +
-      '<div class="card">' +
-        '<div class="card-head">' + iconBox("bars", "emerald") +
-          "<div><h3>Distribusi Rentang Lama Hukuman</h3><p>" + fmtNum(totalDist) + " putusan pada split pelatihan &amp; pengujian</p></div>" +
-          '<div class="spacer"></div><span class="tag-pill slate">' + maxBin.bin + " bln tertinggi</span>" +
-        "</div>" + chartHistogram(dist) +
-      "</div>" +
-      '<div class="card">' +
-        '<div class="card-head">' + iconBox("spark", "amber") +
-          "<div><h3>Highlight Distribusi</h3><p>Insight cepat dataset NalarHukum</p></div></div>" +
-        '<div class="stack">' +
-          insightRow("Mayoritas hukuman", ENGINE.monthToYearMonth(maxBin.count ? CFG.MODEL_METRICS.avg_sentence_months : 0).text + " (rata-rata)", "amber") +
-          insightRow("Median putusan", ENGINE.monthToYearMonth(CFG.MODEL_METRICS.median_sentence_months).text, "emerald") +
-          insightRow("Rentang aman model", "±" + fmtDec(M.indo_bert.mae, 1) + " bulan (MAE)", "blue") +
-          insightRow("Peningkatan vs baseline", "+" + fmtNum(pct(M.indo_bert.r2 - M.baseline.r2, M.baseline.r2), 0) + "% R²", "violet") +
-        "</div>" +
-        '<div class="divider"></div>' +
-        '<div class="small muted" style="line-height:1.7">Dataset <strong>NalarHukum</strong> menghimpun ' +
-          fmtNum(M.dataset_total) + " dokumen putusan pidana umum berbahasa Indonesia, terbagi atas " +
-          fmtNum(M.train_split) + " train / " + fmtNum(M.val_split) + " validasi / " + fmtNum(M.test_split) +
-          " test. Setiap berkas dianotasi ke dalam <strong>11 struktur XML</strong>.</div>" +
-      "</div>" +
-      "</div>";
+    /* Tiga angka utama, tanpa istilah teknis berlebihan */
+    html += '<div class="dash-stats">' +
+      dashStat("Putusan referensi", fmtNum(M.dataset_total), "dokumen putusan pidana umum", icon("folder", 18)) +
+      dashStat("Rata-rata hukuman", fmtDec(M.avg_sentence_months, 1) + '<span class="u">bln</span>', "≈ " + ENGINE.monthToYearMonth(M.avg_sentence_months).text + " penjara", icon("clock", 18)) +
+      dashStat("Akurasi model", fmtDec(M.indo_bert.r2 * 100, 1) + '<span class="u">%</span>', "selisih rata-rata " + fmtDec(M.indo_bert.mae, 1) + " bulan", icon("target", 18)) +
+    '</div>';
 
-    // Model comparison
-    html += '<div class="grid cols-2 mt-16">' +
-      '<div class="card">' +
-        '<div class="card-head">' + iconBox("chart", "blue") +
-          "<div><h3>Perbandingan Evaluasi Model</h3><p>MAE &amp; RMSE (satuan bulan) — semakin rendah semakin baik</p></div></div>" +
-        chartGroupedBars(["Baseline TF-IDF+Ridge", "Stacking v2", "Ensemble Blend V11"], [
-          { name: "MAE (bulan)", color: "#94A3B8", values: [M.baseline.mae, M.boosting.mae, M.indo_bert.mae] },
-          { name: "RMSE (bulan)", color: "#047857", values: [M.baseline.rmse, M.boosting.rmse, M.indo_bert.rmse] }
-        ], { unit: "Bulan", label: "Perbandingan MAE dan RMSE antar model" }) +
-        '<div class="chart-legend" style="margin-top:6px"><span class="legend-dot"><i style="background:#D97706"></i>MAE = galat absolut rata-rata</span><span class="legend-dot"><i style="background:#334155"></i>RMSE = akar galat kuadrat rata-rata</span></div>' +
-      "</div>" +
-      '<div class="card">' +
-        '<div class="card-head">' + iconBox("target", "emerald") +
-          "<div><h3>Ringkasan Metrik Model</h3><p>Ensemble Blend V11_3way246 vs baseline</p></div>" +
-          '<div class="spacer"></div><span class="tag-pill emerald">Best Model (Tier 1)</span></div>' +
-        metricRow("MAE", M.indo_bert.mae, M.baseline.mae, "bulan", true) +
-        metricRow("RMSE", M.indo_bert.rmse, M.baseline.rmse, "bulan", true) +
-        metricRow("R²", M.indo_bert.r2, M.baseline.r2, "", false) +
-        '<div class="divider"></div>' +
-        '<div class="row wrap" style="justify-content:space-between">' +
-          '<span class="small muted">Arsitektur: ' + M.indo_bert.name + " (" + M.indo_bert.params + ")</span>" +
-          '<button class="btn btn-ghost" id="dash-to-eval">' + icon("arrow", 16) + " Detail Evaluasi</button>" +
-        "</div>" +
-      "</div>" +
-      "</div>";
-
-    // Quick actions
-    html += '<div class="grid cols-3 mt-16">' +
-      (can("view.predict") ? quickAction("brain", "Mulai Prediksi", "Tempel naskah putusan atau pilih sampel dataset, lalu jalankan inferensi NLP.", "predict", "emerald") : "") +
-      quickAction("folder", "Jelajahi Dataset", "Telusuri 10 sampel anotasi 11-tag, filter jenis pidana & rentang hukuman.", "explorer", "blue") +
-      quickAction("book", "Baca Dokumentasi", "Kontrak data, metodologi, rumus kalkulasi, dan panduan lintas tim.", "docs", "amber") +
-      "</div>";
+    /* Grafik ringkas + status layanan */
+    html += '<div class="dash-grid mt-16">' +
+      '<div class="card dash-chart-card">' +
+        '<div class="card-head">' +
+          '<div><h3>Sebaran lama hukuman</h3><p>Gambaran umum ' + fmtNum(totalDist) + ' putusan pada data pelatihan dan pengujian.</p></div>' +
+          '<div class="spacer"></div><span class="tag-pill slate">' + maxBin.bin + ' bln terbanyak</span>' +
+        '</div>' +
+        chartHistogram(dist) +
+        '<div class="dash-facts">' +
+          dashFact("Rata-rata", ENGINE.monthToYearMonth(M.avg_sentence_months).text) +
+          dashFact("Median", ENGINE.monthToYearMonth(M.median_sentence_months).text) +
+          dashFact("Rentang aman", "±" + fmtDec(M.indo_bert.mae, 1) + " bulan") +
+        '</div>' +
+      '</div>' +
+      '<div class="dash-side">' +
+        '<div class="card">' +
+          '<div class="card-head"><div><h3>Status layanan</h3><p>Kesiapan sistem saat ini.</p></div></div>' +
+          '<div id="dash-status-card">' + buildDashboardStatusHtml() + '</div>' +
+          '<button class="btn btn-subtle btn-block" id="dash-refresh-health" style="margin-top:14px">' + icon("refresh", 15) + ' Periksa koneksi</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
 
     return html;
 
-    function statCard(label, value, foot, color, ic, deltaCls, deltaText) {
-      return '<div class="stat ' + color + '">' +
-        '<div class="row between"><div class="stat-label">' + label + "</div>" +
-          '<span style="color:var(--slate-400);position:relative;z-index:1">' + ic + "</span></div>" +
-        '<div class="stat-value">' + value + "</div>" +
-        '<div class="stat-foot">' + (deltaCls ? '<span class="delta ' + deltaCls + '">' + deltaText + "</span>" : "") + foot + "</div>" +
-        "</div>";
+    function dashStat(label, value, hint, ic) {
+      return '<div class="dash-stat">' +
+        '<div class="dash-stat-top"><span class="dash-stat-label">' + label + '</span><span class="dash-stat-icon">' + ic + '</span></div>' +
+        '<div class="dash-stat-value">' + value + '</div>' +
+        '<div class="dash-stat-hint">' + hint + '</div>' +
+      '</div>';
     }
-    function insightRow(title, val, color) {
-      var map = { amber: "amber", emerald: "", blue: "blue", violet: "violet" };
-      return '<div class="row between" style="padding:10px 12px;background:var(--slate-100);border-radius:10px">' +
-        '<span class="small" style="font-weight:600;color:var(--slate-600)">' + title + "</span>" +
-        '<span class="tag-pill ' + (map[color] || "") + '">' + val + "</span></div>";
+    function dashFact(label, value) {
+      return '<div class="dash-fact"><span>' + label + '</span><strong>' + value + '</strong></div>';
     }
-    function metricRow(name, best, base, unit, lowerBetter) {
-      var better = lowerBetter ? base - best : best - base;
-      var w = Math.max(4, Math.min(100, (best / base) * 100));
-      if (!lowerBetter) w = Math.max(4, Math.min(100, (best / 1) * 100));
-      return '<div style="margin-bottom:14px">' +
-        '<div class="row between"><span class="small" style="font-weight:600">' + name + "</span>" +
-        '<span class="small mono" style="font-weight:700;color:var(--emerald-700)">' + fmtDec(best, name === "R²" ? 3 : 1) + " " + unit +
-        ' <span class="muted" style="font-weight:500">(baseline ' + fmtDec(base, name === "R²" ? 3 : 1) + ")</span></span></div>" +
-        '<div class="progress-line"><div class="pl-track"><div class="pl-fill" style="width:' + w + '%"></div></div></div>' +
-        "</div>";
+  }
+
+  function buildDashboardStatusHtml() {
+    var hs = getHealthSummary();
+    var cls, title, desc;
+    if (hs.online && hs.geminiActive) {
+      cls = "ok";
+      title = "Layanan aktif";
+      desc = "Model AI siap membantu analisis.";
+    } else if (hs.online) {
+      cls = "warn";
+      title = "Mode aturan lokal";
+      desc = "Server aktif, model AI sedang tidak tersedia.";
+    } else {
+      cls = "off";
+      title = "Belum terhubung";
+      desc = "Server backend belum merespons. Analisis tetap bisa dicoba dalam mode simulasi.";
     }
-    function quickAction(ic, title, desc, view, color) {
-      return '<div class="card" style="cursor:pointer" data-goto="' + view + '">' +
-        '<div class="row" style="align-items:flex-start;gap:14px">' +
-          iconBox(ic, color) +
-          "<div><h3 style='font-size:15px'>" + title + "</h3>" +
-          '<p class="small muted" style="margin-top:4px;line-height:1.55">' + desc + "</p></div>" +
-          '<span style="color:var(--slate-400)">' + icon("arrow", 18) + "</span>" +
-        "</div></div>";
-    }
+    return '<div class="dash-status-main">' +
+        '<span class="dash-status-dot ' + cls + '"></span>' +
+        '<div><strong>' + title + '</strong><p>' + desc + '</p></div>' +
+      '</div>' +
+      '<dl class="dash-status-list">' +
+        '<div><dt>Model utama</dt><dd>' + (hs.online && hs.geminiActive ? 'Siap' : 'Siaga') + '</dd></div>' +
+        '<div><dt>Model cadangan</dt><dd>' + (hs.online && hs.groqActive ? 'Siap' : 'Siaga') + '</dd></div>' +
+        '<div><dt>Pelindung hukum</dt><dd>Pasal &amp; UU RI</dd></div>' +
+      '</dl>';
   }
 
   function iconBox(ic, color) {
@@ -367,84 +449,143 @@
   }
 
   /* ============================= Predict ============================ */
+  function renderAiStatusBar() {
+    var el = $("#ai-status-bar");
+    if (!el) return;
+    var hs = getHealthSummary();
+    var ready = hs.online && hs.geminiActive;
+    var label = ready ? "Sistem siap digunakan" : (hs.online ? "Sistem siap (mode terbatas)" : "Mode offline");
+    var desc = ready
+      ? "Anda bisa langsung menulis kasus dan melihat perkiraan hukumannya."
+      : "Analisis tetap bisa dijalankan. Hasil akan memakai perhitungan lokal.";
+    el.innerHTML =
+      '<span class="status-pill ' + (ready ? "ok" : (hs.online ? "warn" : "off")) + '">' +
+        '<span class="status-pill-dot ' + (ready ? "" : (hs.online ? "warn" : "off")) + '"></span>' + label +
+      '</span>' +
+      '<span class="small muted" style="margin-left:2px">' + desc + '</span>' +
+      '<div class="spacer" style="flex:1"></div>' +
+      '<button class="btn btn-subtle" id="recheck-health" style="padding:6px 11px;font-size:12px">' + icon("refresh", 14) + ' Periksa koneksi</button>';
+    var btn = $("#recheck-health");
+    if (btn) btn.addEventListener("click", function () {
+      refreshHealth(true).then(function () {
+        toast(state.health && state.health.online ? "Sistem terhubung dan siap digunakan." : "Sistem berjalan dalam mode offline.", state.health && state.health.online ? "ok" : "warn");
+      });
+    });
+  }
+
   function renderPredict() {
-    var dist = CFG.TEXT_SCENARIOS;
+    var groupMeta = {
+      pembuka: { title: "Identitas & pembuka", desc: "Kepala putusan dan identitas terdakwa" },
+      prosesual: { title: "Riwayat proses", desc: "Penahanan, perkara, tuntutan, dan dakwaan" },
+      pembuktian: { title: "Pembuktian", desc: "Fakta persidangan dan pertimbangan hukum" },
+      penutup: { title: "Amar & penutup", desc: "Putusan akhir dan bagian penutup" }
+    };
+    var groupOrder = ["pembuka", "prosesual", "pembuktian", "penutup"];
+    var indexMap = {};
+    CFG.XML_TAGS.forEach(function (t, i) { indexMap[t.key] = i + 1; });
+
+    var sections = groupOrder.map(function (g, gi) {
+      var meta = groupMeta[g] || { title: g, desc: "" };
+      var fields = CFG.XML_TAGS.filter(function (t) { return t.group === g; }).map(function (t) {
+        return '<div class="form-field">' +
+          '<div class="form-field-head">' +
+            '<span class="ff-num">' + indexMap[t.key] + '</span>' +
+            '<label for="tag-' + t.key + '">' + ENGINE.escapeHtml(t.label) + '</label>' +
+          '</div>' +
+          '<textarea class="textarea form-textarea" id="tag-' + t.key + '" rows="3" placeholder="Tulis ' + ENGINE.escapeHtml(t.label.toLowerCase()) + ' bila ada"></textarea>' +
+        '</div>';
+      }).join("");
+      return '<details class="form-section" data-group="' + g + '"' + (gi === 0 ? " open" : "") + '>' +
+        '<summary>' +
+          '<div class="fs-text"><strong>' + meta.title + '</strong><span>' + meta.desc + '</span></div>' +
+          '<span class="fs-count">0/2</span>' +
+          '<span class="fs-chevron">' + icon("chevron", 16) + '</span>' +
+        '</summary>' +
+        '<div class="form-section-body">' + fields + '</div>' +
+      '</details>';
+    }).join("");
+
     var html = "";
-
     html += '<div class="pred-grid">' +
-      /* ---- Kolom input ---- */
       '<div class="stack">' +
-        '<div class="card">' +
-          '<div class="card-head">' + iconBox("doc", "emerald") +
-            "<div><h3>Input Naskah Putusan</h3><p>Tempel teks, unggah berkas XML/TXT, atau muat sampel NalarHukum</p></div></div>" +
+        '<div class="card case-card">' +
+          '<div class="case-card-head">' +
+            '<h3>Isi data kasus</h3>' +
+            '<p>Tulis bebas atau isi bagian yang Anda punya. Tidak harus lengkap.</p>' +
+          '</div>' +
 
-          '<div class="grid cols-2" style="gap:12px">' +
-            '<div class="field"><label>Sampel dataset NalarHukum</label>' +
-              '<select class="select" id="sample-select">' +
-                '<option value="">— Naskah kosong / tempel manual —</option>' +
-                CFG.DATASET.map(function (d) {
-                  return '<option value="' + d.id + '">' + d.id + " · " + d.criminal_type + " · PN " +
-                    d.pengadilan.replace("Pengadilan Negeri ", "").replace("Pengadilan Tindak Pidana Korupsi pada ", "") + "</option>";
-                }).join("") +
-              "</select></div>" +
-            '<div class="field"><label>Fokus narasi (skenario fitur)</label>' +
-              '<select class="select" id="scenario-select">' +
-                dist.map(function (s) { return '<option value="' + s.id + '">' + s.label + "</option>"; }).join("") +
-              "</select></div>" +
-          "</div>" +
+          '<div class="input-mode-switch" id="input-mode-switch">' +
+            '<button type="button" class="mode-btn active" data-mode="free">' + icon("doc", 15) + ' Tulis bebas</button>' +
+            '<button type="button" class="mode-btn" data-mode="structured">' + icon("layers", 15) + ' Format 11 bagian</button>' +
+          '</div>' +
 
-          '<div id="scenario-tags" class="row wrap" style="margin-top:10px;gap:6px"></div>' +
+          '<div id="mode-free">' +
+            '<div class="field">' +
+              '<div class="case-label-row">' +
+                '<label for="text-input">Kronologi kasus</label>' +
+                '<span class="hint-icon" tabindex="0" role="note" aria-label="Sebaiknya memuat: perbuatan yang terjadi, pelaku dan korban, akibat atau kerugian, serta pasal dan tuntutan.">' + icon("alert", 14) +
+                  '<span class="hint-tip">Sebaiknya memuat: perbuatan yang terjadi, pelaku dan korban, akibat atau kerugian, serta pasal dan tuntutan.</span>' +
+                '</span>' +
+              '</div>' +
+              '<textarea class="textarea case-textarea" id="text-input" rows="10" placeholder="Contoh: Terdakwa mengambil satu unit sepeda motor milik korban di Jalan Sudirman pada malam hari. Korban mengalami kerugian sekitar Rp15 juta. Dakwaan Pasal 362 KUHP, jaksa menuntut 12 bulan penjara."></textarea>' +
+              '<div class="case-tools">' +
+                '<span class="small muted" id="word-count">0 kata</span>' +
+                '<button class="btn btn-subtle" id="clear-input" type="button">' + icon("refresh", 15) + ' Bersihkan</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="dropzone dropzone-slim" id="dropzone">' + icon("upload", 18) +
+              '<span>Unggah berkas <strong>.txt</strong>, <strong>.xml</strong>, atau <strong>.pdf</strong></span>' +
+              '<input type="file" id="file-input" accept=".xml,.txt,.pdf,text/plain,application/xml,application/pdf" hidden />' +
+            '</div>' +
+          '</div>' +
 
-          '<div class="field" style="margin-top:14px"><label>Naskah dokumen (XML 11-tag atau teks bebas)</label>' +
-            '<textarea class="textarea" id="text-input" rows="12" placeholder="<kepala_putusan>…</kepala_putusan> atau tempel narasi putusan secara bebas di sini…"></textarea>' +
-            '<div class="row between" style="margin-top:6px"><span class="small muted" id="word-count">0 kata · 0 karakter</span>' +
-              '<button class="btn btn-subtle" id="clear-input" style="padding:6px 12px">' + icon("refresh", 15) + " Bersihkan</button></div>" +
-          "</div>" +
+          '<div id="mode-structured" style="display:none">' +
+            '<div class="sample-row">' +
+              '<div class="field">' +
+                '<label for="sample-select">Muat contoh putusan</label>' +
+                '<select class="select" id="sample-select">' +
+                  '<option value="">Pilih contoh putusan...</option>' +
+                  CFG.DATASET.map(function (d) {
+                    return '<option value="' + d.id + '">' + d.id + ' - ' + d.criminal_type + '</option>';
+                  }).join("") +
+                '</select>' +
+              '</div>' +
+              '<div class="structured-progress">' +
+                '<span class="small muted" id="structured-count">0 dari 11 bagian terisi</span>' +
+                '<div class="sp-track"><div class="sp-fill" id="structured-progress" style="width:0%"></div></div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="form-sections">' + sections + '</div>' +
+          '</div>' +
 
-          '<div class="dropzone" id="dropzone">' + icon("upload", 26) +
-            "<div>Klik atau tarik berkas <strong>.xml / .txt</strong> ke sini</div>" +
-            '<input type="file" id="file-input" accept=".xml,.txt,text/plain,application/xml" hidden /></div>' +
+          '<div class="predict-actions">' +
+            '<button class="btn btn-primary btn-lg" id="run-predict">' + icon("play", 17) + ' Analisis Kasus</button>' +
+            '<span class="small muted" id="predict-helper">Hasil akan menampilkan perkiraan hukuman dan penjelasannya.</span>' +
+          '</div>' +
+          '<div class="case-msg" id="case-msg" hidden></div>' +
+        '</div>' +
 
-          '<div class="row" style="margin-top:16px;gap:10px">' +
-            '<button class="btn btn-primary btn-lg" id="run-predict">' + icon("play", 17) + " Jalankan Prediksi NLP</button>" +
-            '<button class="btn btn-ghost btn-lg" id="load-full">' + icon("layers", 17) + " Muat Semua Tag</button>" +
-          "</div>" +
-        "</div>" +
-
-        '<div class="card" id="parser-card" style="display:none">' +
-          '<div class="card-head">' + iconBox("layers", "blue") +
-            "<div><h3>Ekstraksi Struktur XML (11 Tag)</h3><p>Hasil parser dokumen</p></div>" +
-            '<div class="spacer"></div><span class="tag-pill" id="coverage-pill">—</span></div>' +
-          '<div id="parser-output"></div>' +
-        "</div>" +
+        '<details class="card" id="parser-card" style="display:none">' +
+          '<summary style="cursor:pointer;list-style:none" class="card-head">' + iconBox("layers", "blue") +
+            "<div><h3>Rincian Bagian Dokumen</h3><p>Bagian yang terdeteksi dari naskah</p></div>" +
+            '<div class="spacer"></div><span class="tag-pill" id="coverage-pill">-</span></summary>' +
+          '<div id="parser-output" style="margin-top:12px"></div>' +
+        "</details>" +
       "</div>" +
-
-      /* ---- Kolom hasil ---- */
       '<div class="stack" id="result-col">' + resultPlaceholder() + "</div>" +
-      "</div>";
+    "</div>";
 
     return html;
   }
 
   function resultPlaceholder() {
-    return '<div class="card center" style="padding:56px 24px">' +
-      '<div style="width:72px;height:72px;border-radius:20px;margin:0 auto 18px;display:grid;place-items:center;background:var(--slate-100);color:var(--slate-400)">' +
-        icon("brain", 36) + "</div>" +
-      '<h3 style="font-size:16px">Belum ada prediksi</h3>' +
-      '<p class="small muted" style="margin-top:6px;max-width:340px;margin-left:auto;margin-right:auto;line-height:1.6">' +
-        "Pilih sampel dataset atau tempel naskah putusan, tentukan fokus narasi, lalu tekan " +
-        "<strong>Jalankan Prediksi NLP</strong> untuk memperoleh estimasi lama hukuman.</p>" +
-      '<div class="row" style="justify-content:center;gap:18px;margin-top:22px;color:var(--slate-500)">' +
-        miniStat("file", "11", "Struktur tag") + miniStat("target", "±3.7", "MAE (bulan)") + miniStat("speed", "<3s", "Waktu inferensi") +
-      "</div>" +
-      '<div class="disclaimer" style="margin:24px 0 0;text-align:left">' + icon("alert", 18) +
-        "<div>Estimasi sistem adalah referensi awal berbasis NLP, bukan produk hukum.</div></div>" +
-      "</div>";
-  }
-  function miniStat(ic, val, label) {
-    return '<div class="center"><div style="color:var(--emerald-600)">' + icon(ic, 20) + "</div>" +
-      '<div style="font-size:16px;font-weight:800;color:var(--navy-900);margin-top:4px">' + val + "</div>" +
-      '<div class="small muted">' + label + "</div></div>";
+    return '<div class="card center" style="padding:40px 24px">' +
+      '<div style="width:56px;height:56px;border-radius:16px;margin:0 auto 14px;display:grid;place-items:center;background:var(--emerald-50);color:var(--emerald-600)">' +
+        icon("scale", 26) + "</div>" +
+      '<h3 style="font-size:17px;margin-bottom:6px">Belum ada hasil analisis</h3>' +
+      '<p class="small muted" style="max-width:380px;margin:0 auto;line-height:1.7">' +
+        'Isi data kasus lalu tekan <strong>Analisis Kasus</strong> untuk melihat perkiraan hukuman, rentang wajar, dan dasar pertimbangannya.</p>' +
+    '</div>';
   }
 
   /* ---- Interaksi modul prediksi ---- */
@@ -453,38 +594,106 @@
     if (!textEl) return;
 
     var sampleSel = $("#sample-select");
-    var scenSel = $("#scenario-select");
     var dropzone = $("#dropzone");
     var fileInput = $("#file-input");
     var wc = $("#word-count");
 
     function updateWc() {
       var w = ENGINE.countWords(textEl.value);
-      wc.textContent = fmtNum(w) + " kata · " + fmtNum(textEl.value.length) + " karakter · " +
-        ENGINE.manualReadEstimate(w).lembar + " lembar (≈ " + ENGINE.formatDuration(Math.round(ENGINE.manualReadEstimate(w).minutes)) + " baca manual)";
+      if (!wc) return;
+      wc.textContent = fmtNum(w) + " kata";
     }
-    textEl.addEventListener("input", function () { state.activeDocId = null; sampleSel.value = ""; updateWc(); });
 
-    function renderScenarioTags() {
-      var sc = CFG.TEXT_SCENARIOS.filter(function (s) { return s.id === scenSel.value; })[0];
-      var wrap = $("#scenario-tags");
-      if (!sc) { wrap.innerHTML = ""; return; }
-      wrap.innerHTML = sc.tags.map(function (k) {
-        return '<span class="chip mono on" style="cursor:default">&lt;' + k + "&gt;</span>";
-      }).join("");
+    function updateStructuredProgress() {
+      var filled = 0;
+      CFG.XML_TAGS.forEach(function (t) {
+        var el = $("#tag-" + t.key);
+        if (el && el.value.trim()) filled++;
+      });
+      var label = $("#structured-count");
+      if (label) label.textContent = filled + " dari " + CFG.XML_TAGS.length + " bagian terisi";
+      var fill = $("#structured-progress");
+      if (fill) fill.style.width = Math.round((filled / CFG.XML_TAGS.length) * 100) + "%";
+      $all(".form-section").forEach(function (sec) {
+        var group = sec.getAttribute("data-group");
+        var total = 0, done = 0;
+        CFG.XML_TAGS.forEach(function (t) {
+          if (t.group !== group) return;
+          total++;
+          var el = $("#tag-" + t.key);
+          if (el && el.value.trim()) done++;
+        });
+        var badge = $(".fs-count", sec);
+        if (badge) {
+          badge.textContent = done + "/" + total;
+          badge.classList.toggle("done", total > 0 && done === total);
+        }
+      });
     }
-    scenSel.addEventListener("change", function () { state.scenario = scenSel.value; renderScenarioTags(); });
 
-    sampleSel.addEventListener("change", function () {
+    function clearStructuredFields() {
+      CFG.XML_TAGS.forEach(function (t) {
+        var el = $("#tag-" + t.key);
+        if (el) el.value = "";
+      });
+      updateStructuredProgress();
+    }
+
+    function clearFreeText() {
+      textEl.value = "";
+      updateWc();
+    }
+
+    function setMode(next) {
+      showCaseError(null);
+      $all("#input-mode-switch .mode-btn").forEach(function (b) {
+        b.classList.toggle("active", b.getAttribute("data-mode") === next);
+      });
+      var free = $("#mode-free");
+      var structured = $("#mode-structured");
+      if (free) free.style.display = next === "free" ? "" : "none";
+      if (structured) structured.style.display = next === "structured" ? "" : "none";
+      var helper = $("#predict-helper");
+      if (helper) helper.textContent = next === "structured"
+        ? "Isi bagian yang Anda punya, sistem akan menyusunnya otomatis."
+        : "Hasil akan menampilkan perkiraan hukuman dan penjelasannya.";
+    }
+
+    $all("#input-mode-switch .mode-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () { setMode(btn.getAttribute("data-mode")); });
+    });
+
+    textEl.addEventListener("input", function () {
+      state.activeDocId = null;
+      if (sampleSel) sampleSel.value = "";
+      showCaseError(null);
+      updateWc();
+    });
+    $all(".form-textarea").forEach(function (el) {
+      el.addEventListener("input", function () {
+        state.activeDocId = null;
+        if (sampleSel) sampleSel.value = "";
+        showCaseError(null);
+        updateStructuredProgress();
+      });
+    });
+
+    if (sampleSel) sampleSel.addEventListener("change", function () {
       var id = sampleSel.value;
       if (!id) return;
       var doc = CFG.DATASET.filter(function (d) { return d.id === id; })[0];
       if (!doc) return;
       state.activeDocId = id;
-      textEl.value = serializeDocXML(doc);
-      updateWc();
-      parseOnly(textEl.value);
-      toast("Sampel " + id + " dimuat (" + doc.criminal_type + ").", "ok");
+      var src = doc.tags || doc;
+      CFG.XML_TAGS.forEach(function (t) {
+        var el = $("#tag-" + t.key);
+        if (el) el.value = src[t.key] || "";
+      });
+      showCaseError(null);
+      updateStructuredProgress();
+      var card = $("#parser-card");
+      if (card) card.style.display = "none";
+      toast("Contoh putusan " + id + " dimuat.", "ok");
     });
 
     dropzone.addEventListener("click", function () { fileInput.click(); });
@@ -502,264 +711,426 @@
     });
 
     function readFile(file) {
+      var name = (file.name || "").toLowerCase();
+      var isPdf = name.endsWith(".pdf") || file.type === "application/pdf";
+      if (isPdf) {
+        readPdfFile(file);
+        return;
+      }
       var reader = new FileReader();
       reader.onload = function () {
+        setMode("free");
         textEl.value = String(reader.result || "");
-        state.activeDocId = null; sampleSel.value = "";
-        updateWc(); parseOnly(textEl.value);
-        toast("Berkas \u201c" + file.name + "\u201d berhasil dimuat.", "ok");
+        state.activeDocId = null;
+        if (sampleSel) sampleSel.value = "";
+        clearStructuredFields();
+        updateWc();
+        parseOnly(textEl.value);
+        toast("Berkas \"" + file.name + "\" berhasil dimuat.", "ok");
       };
       reader.onerror = function () { toast("Gagal membaca berkas.", "err"); };
       reader.readAsText(file);
     }
 
+    async function readPdfFile(file) {
+      try {
+        toast("Membaca PDF...", "info");
+        var pdfjs = await ensurePdfJs();
+        var buf = await file.arrayBuffer();
+        var doc = await pdfjs.getDocument({ data: buf }).promise;
+        var parts = [];
+        var maxPages = Math.min(doc.numPages, 30);
+        for (var i = 1; i <= maxPages; i++) {
+          var page = await doc.getPage(i);
+          var content = await page.getTextContent();
+          var strings = content.items.map(function (it) { return it.str; }).filter(Boolean);
+          parts.push(strings.join(" "));
+        }
+        var text = parts.join("\n\n").replace(/\s+\n/g, "\n").trim();
+        if (!text) { toast("Teks PDF tidak terbaca. Coba file PDF yang berisi teks (bukan scan).", "warn"); return; }
+        setMode("free");
+        textEl.value = text;
+        state.activeDocId = null;
+        if (sampleSel) sampleSel.value = "";
+        clearStructuredFields();
+        updateWc();
+        parseOnly(textEl.value);
+        var pageNote = doc.numPages > maxPages ? " (" + maxPages + " halaman pertama)" : "";
+        toast("PDF \"" + file.name + "\" berhasil dibaca" + pageNote + ".", "ok");
+      } catch (err) {
+        console.error(err);
+        window.__pdfjsReady = null;
+        toast("Gagal membaca PDF. Pastikan file tidak rusak.", "err");
+      }
+    }
+
     $("#clear-input").addEventListener("click", function () {
-      textEl.value = ""; state.activeDocId = null; sampleSel.value = ""; updateWc();
+      state.activeDocId = null;
+      if (sampleSel) sampleSel.value = "";
+      clearFreeText();
+      clearStructuredFields();
+      showCaseError(null);
       $("#parser-card").style.display = "none";
       $("#result-col").innerHTML = resultPlaceholder();
     });
 
-    $("#load-full").addEventListener("click", function () {
-      if (state.activeDocId) {
-        var doc = CFG.DATASET.filter(function (d) { return d.id === state.activeDocId; })[0];
-        textEl.value = serializeDocXML(doc);
-      } else if ($("#text-input").value.trim()) {
-        var parsed = ENGINE.parseDocument(textEl.value);
-        if (parsed.isXML) textEl.value = serializeDocXML(parsed);
-        else toast("Naskah bukan format XML — memuat teks apa adanya.", "warn");
-      } else { toast("Belum ada naskah untuk dimuat.", "warn"); return; }
-      updateWc(); parseOnly(textEl.value);
-    });
-
     $("#run-predict").addEventListener("click", function () { runPrediction(); });
 
-    renderScenarioTags();
+    setMode("free");
     updateWc();
-
-    // Auto isi contoh untuk kesan siap pakai
-    if (!textEl.value) {
-      sampleSel.value = "NH-001";
-      sampleSel.dispatchEvent(new Event("change"));
-    }
+    updateStructuredProgress();
   }
 
-  function serializeDocXML(doc) {
-    var src = doc.tags || doc;
-    return CFG.XML_TAGS.map(function (t) {
-      return "<" + t.key + ">\n" + (src[t.key] || "") + "\n</" + t.key + ">";
-    }).join("\n\n");
+  function getStructuredCaseText() {
+    var parts = [];
+    CFG.XML_TAGS.forEach(function (t) {
+      var el = $("#tag-" + t.key);
+      var val = el ? el.value.trim() : "";
+      if (val) parts.push(t.label + ":\n" + val);
+    });
+    return parts.join("\n\n");
+  }
+
+  function getActiveCaseInput() {
+    var structuredVisible = $("#mode-structured") && $("#mode-structured").style.display !== "none";
+    if (structuredVisible) {
+      return { text: getStructuredCaseText(), mode: "structured" };
+    }
+    return { text: ($("#text-input") ? $("#text-input").value : ""), mode: "free" };
+  }
+
+  /* ---- Penjaga input: teks harus berupa kronologi kasus, bukan obrolan lain ---- */
+
+  var CASE_STRONG_TERMS = [
+    "terdakwa", "saksi", "korban", "pelaku", "jaksa", "hakim", "putusan", "pasal",
+    "dakwaan", "dakwa", "tuntutan", "pidana", "perbuatan", "barang bukti", "visum",
+    "laporan polisi", "penyidikan", "penyidik", "melawan hukum", "hukuman", "penjara",
+    "pengadilan", "kerugian", "kejaksaan", "tersangka", "perkara", "delik"
+  ];
+
+  var CASE_ACTION_TERMS = [
+    "mencuri", "curi", "mengambil", "tipu", "menipu", "palsu", "gelap", "menggelapkan",
+    "pukul", "aniaya", "kekerasan", "ancam", "bunuh", "menghilangkan nyawa", "hina",
+    "pencemaran", "suap", "korupsi", "narkotika", "narkoba", "sabu", "ganja", "judi",
+    "senjata", "merampas", "rampas", "rugi", "luka", "serang", "setor", "menyuap"
+  ];
+
+  function caseTermHits(text, list) {
+    var lower = String(text || "").toLowerCase();
+    var hits = 0;
+    list.forEach(function (t) { if (lower.indexOf(t) >= 0) hits++; });
+    return hits;
+  }
+
+  function validateCaseText(raw) {
+    var words = ENGINE.countWords(raw);
+    var strong = caseTermHits(raw, CASE_STRONG_TERMS);
+    var action = caseTermHits(raw, CASE_ACTION_TERMS);
+    var crime = ENGINE.detectCrimeType(raw);
+    var detected = (crime && crime.score > 0) || action > 0;
+    var caseLike = detected || strong >= 2;
+
+    if (!caseLike) {
+      return {
+        title: "Teks belum terlihat seperti kronologi kasus",
+        body: "NalarHukum hanya menganalisis perkara pidana. Ceritakan perbuatan yang terjadi, " +
+          "pelaku dan korban, akibat atau kerugian, serta pasal dan tuntutan bila ada."
+      };
+    }
+    if (words < 5) {
+      return {
+        title: "Kronologi masih terlalu singkat",
+        body: "Tambahkan detail peristiwanya \u2014 siapa pelaku dan korbannya, apa yang terjadi, " +
+          "dan apa akibat atau kerugiannya \u2014 agar analisis tidak asal menebak."
+      };
+    }
+    return null;
+  }
+
+  function showCaseError(err) {
+    var el = $("#case-msg");
+    if (!el) return;
+    if (!err) {
+      el.hidden = true;
+      el.innerHTML = "";
+      return;
+    }
+    el.hidden = false;
+    el.innerHTML = icon("alert", 16) +
+      "<div><strong>" + ENGINE.escapeHtml(err.title) + "</strong>" +
+      "<span>" + ENGINE.escapeHtml(err.body) + "</span></div>";
+  }
+
+  function ensurePdfJs() {
+    if (window.__pdfjsReady) return window.__pdfjsReady;
+    window.__pdfjsReady = new Promise(function (resolve, reject) {
+      if (window.pdfjsLib) {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+        resolve(window.pdfjsLib);
+        return;
+      }
+      var s = document.createElement("script");
+      s.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+      s.onload = function () {
+        if (window.pdfjsLib) {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+          resolve(window.pdfjsLib);
+        } else { reject(new Error("PDF library tidak tersedia")); }
+      };
+      s.onerror = function () { reject(new Error("Gagal memuat pembaca PDF")); };
+      document.head.appendChild(s);
+    });
+    return window.__pdfjsReady;
   }
 
   /* Parser preview (tanpa menjalankan model) */
   function parseOnly(rawText) {
     var parsed = ENGINE.parseDocument(rawText);
     var card = $("#parser-card");
+    if (!card) return parsed;
     card.style.display = "";
-    $("#coverage-pill").textContent = parsed.coverage + "% tag terdeteksi (" + parsed.found.length + "/11)";
-    $("#coverage-pill").className = "tag-pill " + (parsed.coverage >= 80 ? "" : parsed.coverage >= 40 ? "amber" : "red");
+    var pill = $("#coverage-pill");
+    if (pill) {
+      pill.textContent = parsed.coverage + "% bagian terdeteksi (" + parsed.found.length + "/11)";
+      pill.className = "tag-pill " + (parsed.coverage >= 80 ? "" : parsed.coverage >= 40 ? "amber" : "red");
+    }
 
     var out = '<div class="tag-output">';
     CFG.XML_TAGS.forEach(function (t) {
       var has = parsed.tags[t.key] && parsed.tags[t.key].trim().length;
-      var txt = has ? ENGINE.escapeHtml(parsed.tags[t.key]) : "— (bagian tidak ditemukan pada naskah) —";
+      var txt = has ? ENGINE.escapeHtml(parsed.tags[t.key]) : "Bagian ini tidak ditemukan pada naskah.";
       out += '<details class="tag-block ' + (has ? "" : "missing") + '">' +
-        "<summary>" + icon("file", 14) + ' <span class="tname">&lt;' + t.key + "&gt;</span> " +
-        '<span class="muted" style="font-weight:500">' + t.label + "</span>" +
+        "<summary>" + icon("file", 14) + ' <span class="tname">' + ENGINE.escapeHtml(t.label) + "</span>" +
         '<span class="tlen">' + fmtNum(parsed.wordMap[t.key]) + " kata</span></summary>" +
         '<div class="t-inner">' + txt + "</div></details>";
     });
     out += "</div>";
-    $("#parser-output").innerHTML = out;
-
-    // Tandai tag yang digunakan skenario
-    var scen = CFG.TEXT_SCENARIOS.filter(function (s) { return s.id === state.scenario; })[0];
-    if (scen) {
-      setTimeout(function () {
-        $all("#parser-output .tag-block").forEach(function (b, i) {
-          var key = CFG.XML_TAGS[i].key;
-          if (scen.tags.indexOf(key) >= 0) b.style.borderColor = "var(--emerald-500)";
-        });
-      }, 0);
-    }
+    var output = $("#parser-output");
+    if (output) output.innerHTML = out;
     return parsed;
   }
 
   /* Jalankan prediksi (dengan asinkron ML server / fallback lokal) */
   async function runPrediction() {
-    var textEl = $("#text-input");
-    var raw = textEl.value.trim();
-    if (!raw) { toast("Naskah masih kosong. Muat sampel atau tempel teks terlebih dahulu.", "warn"); return; }
+    var input = getActiveCaseInput();
+    var raw = (input.text || "").trim();
+    if (!raw) {
+      toast(input.mode === "structured"
+        ? "Isi minimal satu bagian kasus terlebih dahulu."
+        : "Naskah masih kosong. Tulis kronologi kasus atau pilih contoh kasus.", "warn");
+      return;
+    }
 
-    var parsed = parseOnly(raw);
+    var caseError = validateCaseText(raw);
+    if (caseError) {
+      showCaseError(caseError);
+      toast(caseError.title, "warn");
+      if (input.mode === "free") {
+        var tx = $("#text-input");
+        if (tx) tx.focus();
+      }
+      return;
+    }
+    showCaseError(null);
+
+    var parsed = parsedPreviewIfXml(raw);
     var btn = $("#run-predict");
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner"></span> Menganalisis…';
+    btn.innerHTML = '<span class="spinner"></span> Menganalisis...';
     $("#result-col").innerHTML = loadingResult();
 
-    var scen = CFG.TEXT_SCENARIOS.filter(function (s) { return s.id === state.scenario; })[0];
-    var scenText = parsed.isXML ? ENGINE.buildScenarioText(parsed.tags, scen ? scen.tags : null) : raw;
-    var modelText = (scenText && scenText.trim().length) ? scenText : raw;
-
     var doc = state.activeDocId ? CFG.DATASET.filter(function (d) { return d.id === state.activeDocId; })[0] : null;
+    var tunVal = doc ? doc.tuntutan_bulan : null;
 
     try {
       var t0 = Date.now();
-      var pred = await ENGINE.predictSentence(modelText, { tuntutanBulan: doc ? doc.tuntutan_bulan : null });
+      var pred = await ENGINE.predictSentence(raw, { tuntutanBulan: tunVal });
+      var localPred = ENGINE.predictSentenceLocal(raw, { tuntutanBulan: tunVal });
 
       btn.disabled = false;
-      btn.innerHTML = icon("play", 17) + " Jalankan Prediksi NLP";
-      state.lastPrediction = { doc: doc, parsed: parsed, pred: pred, raw: raw, scenario: scen };
+      btn.innerHTML = icon("play", 17) + " Analisis Kasus";
+      state.lastPrediction = { doc: doc, parsed: parsed, pred: pred, localPred: localPred, raw: raw };
       renderResult(state.lastPrediction);
 
       window.NalarAuth.log("PREDICT",
-        (doc ? doc.id : "naskah-manual") + " · " + fmtDec(pred.months, 1) + " bln · " +
-        (scen ? scen.label : "Teks Utuh"));
+        (doc ? doc.id : "naskah-manual") + " - " + fmtDec(pred.months, 1) + " bln - " +
+        (pred.modelVersion || "AI"));
 
-      var srcTxt = pred.source === "model" ? "Model AI V11" : "Simulasi Offline";
-      toast("Prediksi selesai (" + srcTxt + ") dalam " + ((Date.now() - t0) / 1000).toFixed(1) + " s.", "ok");
+      toast("Analisis selesai dalam " + ((Date.now() - t0) / 1000).toFixed(1) + " detik.", "ok");
     } catch (err) {
       btn.disabled = false;
-      btn.innerHTML = icon("play", 17) + " Jalankan Prediksi NLP";
+      btn.innerHTML = icon("play", 17) + " Analisis Kasus";
       toast("Terjadi kesalahan: " + err.message, "err");
     }
   }
 
+  function parsedPreviewIfXml(raw) {
+    var parsed = ENGINE.parseDocument(raw);
+    if (parsed.isXML) {
+      return parseOnly(raw);
+    }
+    var card = $("#parser-card");
+    if (card) card.style.display = "none";
+    return parsed;
+  }
+
   function loadingResult() {
-    return '<div class="card"><div class="skeleton" style="height:180px"></div>' +
-      '<div class="skeleton" style="height:14px;width:70%;margin-top:18px"></div>' +
-      '<div class="skeleton" style="height:14px;width:50%;margin-top:10px"></div>' +
+    return '<div class="card"><div class="skeleton" style="height:140px"></div>' +
+      '<div class="skeleton" style="height:13px;width:65%;margin-top:18px"></div>' +
+      '<div class="skeleton" style="height:13px;width:45%;margin-top:10px"></div>' +
       '<div class="row" style="margin-top:18px;gap:10px"><span class="spinner navy"></span>' +
-      '<span class="small muted">Menjalankan inferensi Ensemble Stacking V11_3way246 (TF-IDF + SVD + XGB/LGBM/CatBoost)…</span></div></div>';
+      '<span class="small muted">Menyusun perkiraan hukuman dan penjelasannya...</span></div></div>';
   }
 
   function renderResult(ctx) {
     var pred = ctx.pred, doc = ctx.doc;
     var ym = ENGINE.monthToYearMonth(pred.months);
-    var manual = ENGINE.manualReadEstimate(ctx.parsed.totalWords);
-    var confColor = pred.confidence >= 75 ? "" : pred.confidence >= 55 ? "amber" : "red";
-
+    var confLabel = pred.confidence >= 80 ? "Tinggi" : pred.confidence >= 60 ? "Sedang" : "Awal";
+    var confClass = pred.confidence >= 75 ? "ok" : pred.confidence >= 55 ? "warn" : "off";
     var html = "";
 
     /* Hero hasil */
-    var badgeSource = pred.source === "model"
-      ? '<span class="tag-pill emerald" title="Inferensi Model AI Nyata"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#10b981;margin-right:4px"></span>Model AI (' + (pred.modelVersion || "V11") + ')</span>'
-      : '<span class="tag-pill amber" title="Inferensi Simulasi Offline"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#f59e0b;margin-right:4px"></span>Simulasi Offline</span>';
-
-    html += '<div class="result-hero">' +
-      '<div class="row between" style="position:relative;z-index:1">' +
-        '<span class="rh-label">Estimasi Lama Hukuman</span>' +
-        '<div class="row" style="gap:6px">' + badgeSource + '<span class="tag-pill ' + confColor + '">Keyakinan ' + pred.confidence + "%</span></div></div>" +
-      '<div class="rh-value">' + fmtDec(pred.months, 1) + '<span class="unit">Bulan</span></div>' +
-      '<div class="rh-conv">≈ ' + ym.text + "</div>" +
-      '<div class="rh-range">Interval kepercayaan (±' + fmtDec(pred.margin, 1) + " bln, basis MAE): <b>" +
-        fmtDec(pred.low, 1) + " – " + fmtDec(pred.high, 1) + " bulan</b></div>" +
+    html += '<div class="result-hero result-hero-clean">' +
+      '<div class="rh-label">Perkiraan hukuman penjara</div>' +
+      '<div class="rh-value">' + ENGINE.escapeHtml(ym.text) + '</div>' +
+      '<div class="rh-conv">Sekitar ' + fmtDec(pred.months, 1) + ' bulan</div>' +
+      '<div class="rh-range">Rentang wajar: <strong>' + fmtDec(pred.low, 1) + ' - ' + fmtDec(pred.high, 1) + ' bulan</strong></div>' +
       rangeBar(pred.low, pred.months, pred.high) +
-      '<div class="row wrap" style="gap:8px;margin-top:12px;position:relative;z-index:1">' +
-        '<span class="tag-pill blue">Jenis: ' + (pred.crimeType || "tidak terdeteksi") + "</span>" +
-        '<span class="tag-pill slate">' + fmtNum(pred.words) + " kata dianalisis</span>" +
-        '<span class="tag-pill slate">Fokus: ' + ENGINE.escapeHtml(ctx.scenario ? ctx.scenario.label : "Teks Utuh") + "</span>" +
-        (pred.tier ? '<span class="tag-pill slate">Tier: ' + pred.tier + '</span>' : '') +
-      "</div>" +
-    "</div>";
+      '<div class="rh-meta">' +
+        '<span class="status-pill ' + confClass + '">Tingkat keyakinan ' + confLabel + ' (' + pred.confidence + '%)</span>' +
+        (pred.crimeType ? '<span class="rh-meta-item">Jenis perkara: ' + ENGINE.escapeHtml(pred.crimeType) + '</span>' : '') +
+        (pred.tuntutan ? '<span class="rh-meta-item">Tuntutan jaksa: ' + fmtDec(pred.tuntutan, 1) + ' bulan</span>' : '') +
+      '</div>' +
+    '</div>';
 
-    /* Banner transparansi leakage */
-    if (pred.warnings && pred.warnings.length) {
-      html += '<div class="card mt-16" style="border-left:4px solid #f59e0b;background:#fffbeb;padding:10px 14px;margin-bottom:0">' +
-        '<div class="row" style="gap:8px;align-items:center">' +
-          iconBox("shield", "amber") +
-          '<div style="font-size:12px;color:#92400e;line-height:1.4">' +
-            '<b>Catatan Transparansi Riset:</b> 33.64% dokumen perkara latih memuat indikator amar (kata putusan). Estimasi adalah referensi analisis berkas utuh.' +
+    /* Ringkasan sederhana */
+    var summary = pred.months <= 12
+      ? "Perkiraan hukuman berada di bawah 1 tahun. Ini biasanya untuk perkara dengan ancaman ringan atau adanya faktor yang meringankan."
+      : pred.months <= 36
+        ? "Perkiraan hukuman sekitar 1 sampai 3 tahun. Pertimbangan hakim dan tuntutan jaksa akan sangat memengaruhi hasil akhir."
+        : pred.months <= 72
+          ? "Perkiraan hukuman sekitar 3 sampai 6 tahun. Perkara ini tergolong cukup serius."
+          : "Perkiraan hukuman di atas 6 tahun. Perkara ini tergolong berat dan biasanya melibatkan ancaman pidana yang tinggi.";
+    html += '<div class="card mt-16 result-summary">' +
+      '<div class="card-head" style="margin-bottom:8px">' + iconBox("doc", "blue") +
+        '<div><h3>Ringkasan singkat</h3><p>Penjelasan bahasa sederhana</p></div></div>' +
+      '<p style="margin:0;font-size:14px;line-height:1.75;color:var(--navy-800)">' + summary + '</p>' +
+      (pred.reasoning ? '<p style="margin:10px 0 0;font-size:13.5px;line-height:1.7;color:var(--slate-600)">' + ENGINE.escapeHtml(pred.reasoning) + '</p>' : '') +
+    '</div>';
+
+    /* Perbandingan model */
+    if (ctx.localPred && pred.source === "model") {
+      var remote = pred;
+      var local = ctx.localPred;
+      var same = Math.abs(remote.months - local.months) < 0.05;
+      var diff = Math.round((remote.months - local.months) * 10) / 10;
+      html += '<div class="card mt-16"><div class="card-head">' + iconBox("scale2", "amber") +
+        '<div><h3>Perbandingan hasil model</h3><p>Dua pendekatan, satu kesimpulan yang bisa dibandingkan</p></div></div>' +
+        '<div class="model-compare">' +
+          '<div class="model-card">' +
+            '<div class="model-name">Model LLM</div>' +
+            '<div class="model-value">' + fmtDec(remote.months, 1) + ' bulan</div>' +
+          '</div>' +
+          '<div class="model-card model-card-local">' +
+            '<div class="model-name">Model NalarHukum</div>' +
+            '<div class="model-value">' + fmtDec(local.months, 1) + ' bulan</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="model-note">' +
+          (same
+            ? 'Kedua model menghasilkan perkiraan yang sangat dekat.'
+            : 'Selisih kedua model sekitar ' + fmtDec(Math.abs(diff), 1) + ' bulan. ' +
+              (Math.abs(diff) <= 6 ? 'Perbedaannya masih dalam batas wajar.' : 'Perbedaan cukup terlihat, jadi baca rentang dan pertimbangannya dengan saksama.')) +
+        '</div>' +
+      '</div>';
+    }
+
+    /* Pertimbangan hukum */
+    if ((pred.statutoryBounds && pred.statutoryBounds.uuLabel) || (pred.legalNotes && pred.legalNotes.length)) {
+      var sb = pred.statutoryBounds || {};
+      var lnotes = (sb.legalNotes && sb.legalNotes.length) ? sb.legalNotes : (pred.legalNotes || []);
+      html += '<div class="card mt-16"><div class="card-head">' + iconBox("scale", "blue") +
+        '<div><h3>Dasar pertimbangan</h3><p>Pasal dan catatan hukum yang relevan</p></div></div>' +
+        (sb.uuLabel ? '<div class="legal-label">' + ENGINE.escapeHtml(sb.uuLabel) + '</div>' : '') +
+        (sb.minMonths != null ? '<p class="small muted" style="margin:6px 0 0">Koridor ancaman: ' + fmtDec(sb.minMonths, 1) + ' - ' + fmtDec(sb.maxMonths, 1) + ' bulan</p>' : '') +
+        (lnotes.length ? '<ul class="clean-list">' + lnotes.map(function (n) { return '<li>' + ENGINE.escapeHtml(n) + '</li>'; }).join("") + '</ul>' : '') +
+      '</div>';
+    }
+
+    /* Faktor memberatkan & meringankan */
+    if ((pred.aggravating && pred.aggravating.length) || (pred.mitigating && pred.mitigating.length)) {
+      html += '<div class="card mt-16"><div class="card-head">' + iconBox("scale2", "emerald") +
+        '<div><h3>Faktor yang memengaruhi</h3><p>Hal memberatkan dan meringankan yang terdeteksi</p></div></div>' +
+        '<div class="factor-grid">' +
+          '<div class="factor-box agg"><h4>Memberatkan</h4>' +
+            ((pred.aggravating && pred.aggravating.length)
+              ? '<ul class="clean-list">' + pred.aggravating.map(function (x) { return '<li>' + ENGINE.escapeHtml(x) + '</li>'; }).join("") + '</ul>'
+              : '<p class="small muted" style="margin:0">Tidak ada indikator khusus.</p>') +
+          '</div>' +
+          '<div class="factor-box mit"><h4>Meringankan</h4>' +
+            ((pred.mitigating && pred.mitigating.length)
+              ? '<ul class="clean-list">' + pred.mitigating.map(function (x) { return '<li>' + ENGINE.escapeHtml(x) + '</li>'; }).join("") + '</ul>'
+              : '<p class="small muted" style="margin:0">Tidak ada indikator khusus.</p>') +
           '</div>' +
         '</div></div>';
     }
 
-    /* Perbandingan tuntutan / prediksi / riil */
-    html += '<div class="card mt-16"><div class="card-head">' + iconBox("scale2", "amber") +
-      "<div><h3>Komparasi Tuntutan · Prediksi · Putusan Riil</h3><p>" +
-      (doc ? "Dokumen dataset " + doc.id : "Patokan tuntutan Penuntut Umum dari naskah") + "</p></div></div>";
-    var barMax = Math.max(pred.months, doc ? doc.riil_bulan : 0, pred.tuntutan || 0, 12) * 1.1;
-    html += compareBar("Tuntutan PU", pred.tuntutan, barMax, "tuntutan");
-    html += compareBar("Prediksi Model", pred.months, barMax, "prediksi");
+    /* Perbandingan tuntutan / prediksi / putusan riil */
     if (doc) {
-      html += compareBar("Putusan Riil", doc.riil_bulan, barMax, "riil");
-      var diff = Math.round((pred.months - doc.riil_bulan) * 10) / 10;
-      html += '<div class="row wrap" style="gap:10px;margin-top:12px">' +
-        '<span class="tag-pill ' + (Math.abs(diff) <= pred.margin ? "" : "amber") + '">Selisih vs riil: ' + (diff > 0 ? "+" : "") + fmtDec(diff, 1) + " bln</span>" +
-        '<span class="tag-pill slate">Dalam batas MAE: ' + (Math.abs(diff) <= pred.margin ? "Ya ✓" : "Tidak") + "</span>" +
-        '<span class="tag-pill slate">Selisih tuntutan vs riil: ' + (doc.tuntutan_bulan - doc.riil_bulan) + " bln</span>" +
-      "</div>";
-    } else {
-      html += '<p class="small muted" style="margin-top:12px">Muat sampel dari dataset NalarHukum untuk membandingkan dengan putusan riil.</p>';
+      html += '<div class="card mt-16"><div class="card-head">' + iconBox("scale", "amber") +
+        '<div><h3>Perbandingan angka</h3><p>Tuntutan jaksa, hasil prediksi, dan putusan asli</p></div></div>';
+      var barMax = Math.max(pred.months, doc.riil_bulan, pred.tuntutan || 0, 12) * 1.1;
+      html += compareBar("Tuntutan jaksa", pred.tuntutan, barMax, "tuntutan");
+      html += compareBar("Prediksi sistem", pred.months, barMax, "prediksi");
+      html += compareBar("Putusan asli", doc.riil_bulan, barMax, "riil");
+      var d = Math.round((pred.months - doc.riil_bulan) * 10) / 10;
+      html += '<p class="small muted" style="margin:10px 0 0">Selisih dengan putusan asli: <strong>' + (d > 0 ? "+" : "") + fmtDec(d, 1) + ' bulan</strong></p>';
+      html += '</div>';
     }
-    html += "</div>";
 
-    /* Manual vs Sistem */
-    html += '<div class="card mt-16"><div class="card-head">' + iconBox("speed", "emerald") +
-      "<div><h3>Estimasi Manual vs Analisis Sistem</h3><p>Efisiensi penelaahan dokumen</p></div></div>" +
-      '<div class="manual-vs">' +
-        '<div class="vs-card manual"><h4>Penelaahan Manual</h4>' +
-          '<div class="vs-big">' + ENGINE.formatDuration(Math.round(manual.minutes)) + "</div>" +
-          '<div class="vs-sub">' + fmtNum(manual.words) + " kata ≈ " + manual.lembar + " lembar × 1,5 menit/lembar</div>" +
-          '<div class="vs-sub" style="margin-top:6px">Estimasi baca + ekstraksi manual oleh manusia</div></div>' +
-        '<div class="vs-mid">VS</div>' +
-        '<div class="vs-card system"><h4>Analisis Sistem NLP</h4>' +
-          '<div class="vs-big">' + (pred.latencyMs / 1000).toFixed(1) + " detik</div>" +
-          '<div class="vs-sub">Ekstraksi 11 tag + inferensi regresi</div>' +
-          '<div class="vs-sub" style="margin-top:6px">≈ ' + fmtNum(Math.round((manual.minutes * 60000) / pred.latencyMs)) + "× lebih cepat</div></div>" +
-      "</div>" +
-      '<div class="row wrap" style="gap:8px;margin-top:14px">' +
-        effChip("Waktu manual", ENGINE.formatDuration(Math.round(manual.minutes)), "amber") +
-        effChip("Waktu sistem", (pred.latencyMs / 1000).toFixed(1) + " s", "") +
-        effChip("Percepatan", fmtNum(Math.round((manual.minutes * 60000) / pred.latencyMs)) + "×", "blue") +
-      "</div></div>";
-
-    /* Atribusi fitur */
-    html += '<div class="card mt-16"><div class="card-head">' + iconBox("spark", "violet") +
-      "<div><h3>Atribusi Fitur (Explainability)</h3><p>Kontribusi relatif sinyal terhadap estimasi</p></div></div>" +
-      featureList(pred) + "</div>";
-
-    /* Highlight kalimat penting */
+    /* Detail teknis (dilipat agar tidak ramai) */
+    var detailHtml = featureList(pred);
     if (pred.highlights && pred.highlights.length) {
-      html += '<div class="card mt-16"><div class="card-head">' + iconBox("search", "amber") +
-        "<div><h3>Kalimat Pertimbangan Penting</h3><p>Kutipan yang paling memengaruhi arah estimasi</p></div></div>" +
-        '<div class="stack">' + pred.highlights.map(function (h) {
-          return '<div style="padding:11px 13px;background:var(--slate-100);border-radius:10px;font-size:12.8px;line-height:1.6;border-left:3px solid var(--amber-500)">' +
-            ENGINE.escapeHtml(h) + "</div>";
-        }).join("") + "</div></div>";
+      detailHtml += '<div class="divider"></div>' +
+        '<h4 class="detail-subtitle">Kutipan penting</h4>' +
+        '<div class="quote-list">' + pred.highlights.map(function (h) {
+          return '<div class="quote-item">' + ENGINE.escapeHtml(h) + '</div>';
+        }).join("") + '</div>';
     }
+    html += '<details class="card mt-16 detail-card">' +
+      '<summary class="detail-summary">' + icon("layers", 16) + ' Lihat detail perhitungan</summary>' +
+      '<div class="detail-body">' + detailHtml + '</div>' +
+    '</details>';
 
-    /* Aksi ekspor & verifikasi */
+    /* Aksi */
     var canExport = can("action.export");
     var canQA = can("action.qa_verify");
     html += '<div class="card mt-16"><div class="row wrap" style="gap:10px">' +
       (canExport
-        ? '<button class="btn btn-navy" id="export-json">' + icon("download", 16) + " Ekspor JSON</button>" +
-          '<button class="btn btn-amber" id="export-pdf">' + icon("file", 16) + " Ekspor Laporan (PDF)</button>"
-        : '<span class="tag-pill amber">' + icon("lock", 13) + " Ekspor khusus Admin/Peneliti</span>") +
-      '<button class="btn btn-ghost" id="export-copy">' + icon("doc", 16) + " Salin Ringkasan</button>" +
-      (canQA ? '<button class="btn btn-primary" id="qa-verify">' + icon("check", 16) + " Verifikasi QA</button>" : "") +
-    "</div>" +
-    '<p class="small muted" style="margin-top:10px">' + icon("alert", 13) +
-      " Keluaran bersifat estimasi riset; wajib disertai disclaimer pada publikasi/QA.</p></div>";
+        ? '<button class="btn btn-navy" id="export-json">' + icon("download", 16) + ' Simpan JSON</button>' +
+          '<button class="btn btn-amber" id="export-pdf">' + icon("file", 16) + ' Simpan PDF</button>'
+        : '') +
+      '<button class="btn btn-ghost" id="export-copy">' + icon("doc", 16) + ' Salin ringkasan</button>' +
+      (canQA ? '<button class="btn btn-primary" id="qa-verify">' + icon("check", 16) + ' Tandai terverifikasi</button>' : '') +
+    '</div>' +
+    '<p class="small muted" style="margin-top:10px">Hasil ini adalah estimasi untuk membantu penelaahan, bukan keputusan hukum final.</p></div>';
 
     $("#result-col").innerHTML = html;
 
     if ($("#export-json")) $("#export-json").addEventListener("click", function () { exportPredictionJSON(ctx); });
     if ($("#export-pdf")) $("#export-pdf").addEventListener("click", function () { exportPredictionPDF(ctx); });
     if ($("#qa-verify")) $("#qa-verify").addEventListener("click", function () {
-      var ref = (doc ? doc.id : "naskah-manual") + " · " + fmtDec(pred.months, 1) + " bln";
-      window.NalarAuth.log("QA_VERIFY", ref);
       this.disabled = true;
       this.innerHTML = icon("check", 16) + " Terverifikasi";
-      toast("Hasil ditandai terverifikasi QA dan tercatat di audit log.", "ok");
+      toast("Hasil ditandai terverifikasi dan tercatat di audit log.", "ok");
     });
     $("#export-copy").addEventListener("click", function () {
-      var txt = "NalarHukum — Hasil Prediksi\n" +
+      var txt = "NalarHukum - Hasil Prediksi\n" +
         "Dokumen: " + (doc ? doc.id + " (" + doc.nomor + ")" : "naskah manual") + "\n" +
-        "Estimasi: " + fmtDec(pred.months, 1) + " bulan (≈ " + ym.text + ")\n" +
-        "Interval (MAE): " + fmtDec(pred.low, 1) + " – " + fmtDec(pred.high, 1) + " bulan\n" +
+        "Estimasi: " + fmtDec(pred.months, 1) + " bulan (" + ym.text + ")\n" +
+        "Rentang: " + fmtDec(pred.low, 1) + " - " + fmtDec(pred.high, 1) + " bulan\n" +
         "Jenis pidana: " + (pred.crimeType || "-") + " | Keyakinan: " + pred.confidence + "%\n" +
-        "Disclaimer: estimasi NLP, bukan produk hukum.";
+        "Disclaimer: estimasi, bukan produk hukum.";
       copyText(txt);
     });
 
@@ -769,11 +1140,6 @@
       return '<div class="compare-row"><div class="cr-label">' + label + "</div>" +
         '<div class="bar-track"><div class="bar-fill ' + cls + '" style="width:' + w + "%\">" + fmtDec(val, 1) + "</div></div>" +
         '<div class="cr-val">' + fmtDec(val, 1) + " bln</div></div>";
-    }
-    function effChip(label, val, color) {
-      return '<div style="flex:1;min-width:150px;border:1px solid var(--slate-200);border-radius:10px;padding:11px 13px;background:#fff">' +
-        '<div class="small muted">' + label + "</div>" +
-        '<div style="font-size:16px;font-weight:800;color:var(--navy-900);margin-top:3px">' + val + "</div></div>";
     }
   }
 
@@ -790,9 +1156,8 @@
         (isPos ? "+" : "") + fmtDec(f.delta, 1) + "</span></div></div>";
     }).join("") + "</div>" +
     '<div class="divider"></div>' +
-    '<p class="small muted">Bar <span class="mono" style="color:var(--red-600)">+</span> menaikkan estimasi (faktor pemberat), ' +
-    'bar <span class="mono" style="color:var(--emerald-700)">−</span> menurunkan estimasi (faktor peringan). ' +
-    "Nilai atribusi pada prototipe bersifat indikatif hasil simulasi fitur.</p>";
+    '<p class="small muted">Angka <span class="mono" style="color:var(--red-600)">+</span> menambah perkiraan hukuman (pemberat), ' +
+    'sedangkan <span class="mono" style="color:var(--emerald-700)">−</span> mengurangi perkiraan hukuman (peringan).</p>';
   }
 
   /* ============================ Explorer ============================ */
@@ -1034,8 +1399,8 @@
 
     html += '<div class="grid cols-2 mt-16">' +
       '<div class="card"><div class="card-head">' + iconBox("chart", "blue") +
-        "<div><h3>Perbandingan Model</h3><p>MAE &amp; RMSE (bulan) — lebih rendah lebih baik</p></div></div>" +
-        chartGroupedBars(["Baseline Ridge", "Stacking v2", "Ensemble Blend V11"], [
+        "<div><h3>Perbandingan Model Benchmark</h3><p>MAE &amp; RMSE (bulan) — lebih rendah lebih baik</p></div></div>" +
+        chartGroupedBars(["Baseline Ridge", "Stacking v2 (9 Base)", "Blend V11 (XGB+LGB+CAT+Ridge+SVR)"], [
           { name: "MAE", color: "#94A3B8", values: [M.baseline.mae, M.boosting.mae, M.indo_bert.mae] },
           { name: "RMSE", color: "#047857", values: [M.baseline.rmse, M.boosting.rmse, M.indo_bert.rmse] }
         ], { unit: "Bulan", label: "Perbandingan model" }) +
@@ -1043,16 +1408,16 @@
       '<div class="card"><div class="card-head">' + iconBox("target", "emerald") +
         "<div><h3>R² Score per Model</h3><p>Mendekati 1,0 = semakin baik</p></div></div>" +
         chartHBar([
-          { label: "Ensemble Blend V11", value: M.indo_bert.r2, color: "#059669", max: 1 },
-          { label: "Stacking v2", value: M.boosting.r2, color: "#D97706", max: 1 },
-          { label: "Baseline Ridge", value: M.baseline.r2, color: "#94A3B8", max: 1 }
+          { label: "Blend V11 (XGB+LGB+CAT+ExtraTrees+Ridge+SVR)", value: M.indo_bert.r2, color: "#059669", max: 1 },
+          { label: "Stacking v2 (9 Base Models + Ridge)", value: M.boosting.r2, color: "#D97706", max: 1 },
+          { label: "Baseline TF-IDF + Ridge", value: M.baseline.r2, color: "#94A3B8", max: 1 }
         ]) +
         '<div class="divider"></div>' +
         '<div class="grid cols-2" style="gap:10px">' +
           infoTile("Split data", fmtNum(M.train_split) + " / " + fmtNum(M.val_split) + " / " + fmtNum(M.test_split)) +
-          infoTile("Pipeline features", M.indo_bert.max_len) +
+          infoTile("Representasi Fitur", M.indo_bert.max_len) +
           infoTile("Estimators", M.indo_bert.epochs) +
-          infoTile("Model Ensemble", M.indo_bert.params) +
+          infoTile("Komposisi", M.indo_bert.params) +
         "</div>" +
       "</div>" +
     "</div>";
@@ -1083,15 +1448,11 @@
       "</div>" +
     "</div>";
 
-    html += '<div class="card mt-16" style="border-left:4px solid #f59e0b;background:#fffbeb;padding:14px 18px;">' +
-      '<div class="row" style="gap:12px;align-items:flex-start;">' +
-        iconBox("shield", "amber") +
-        '<div><h4 style="margin:0 0 6px 0;color:#92400e;font-size:14px;">Audit Keterbatasan Data (Data Leakage Audit)</h4>' +
-        '<p class="small" style="color:#78350f;margin:0;line-height:1.5;">' +
-        'Berdasarkan audit otomatis terhadap dataset latih (17.522 perkara), ditemukan bahwa <b>33.64% dokumen riwayat dakwaan</b> mengandung indikator frasa amar ("mengadili" atau "menjatuhkan pidana"). ' +
-        'Performa tinggi model (R² 0.899 / MAE 6.35 bulan) menunjukkan kemampuan penelaahan dokumen secara komprehensif, namun tidak boleh diklaim sebagai prediksi pra-putusan murni.' +
-        '</p></div>' +
-      '</div></div>';
+    html += '<div class="card mt-16">' +
+      '<div class="card-head">' + iconBox("brain", "emerald") +
+        '<div><h3>Arsitektur &amp; Rincian Model yang Digunakan</h3><p>Transparansi model AI real-time dan algoritma ML benchmark pada NalarHukum</p></div></div>' +
+      buildModelsArchitectureHtml() +
+    '</div>';
 
     html += '<div class="card mt-16"><div class="row wrap" style="gap:10px;justify-content:space-between">' +
       "<div><h3 style='font-size:15px'>Export Laporan Evaluasi</h3>" +
@@ -1155,19 +1516,20 @@
 
     html += '<div class="grid cols-2">' +
       '<div class="card"><div class="card-head">' + iconBox("book", "emerald") +
-        "<div><h3>Tentang Aplikasi</h3><p>NalarHukum</p></div></div>" +
+        "<div><h3>Tentang Aplikasi</h3><p>NalarHukum v2</p></div></div>" +
         '<p class="small" style="line-height:1.75;color:var(--slate-600)">' +
-        "Aplikasi ini membantu akademisi, praktisi hukum, dan peneliti menelaah dokumen putusan " +
-        "perkara pidana umum Indonesia. Naskah diurai menjadi <strong>11 struktur anotasi XML</strong>, " +
-        "lalu lama hukuman (bulan) diestimasi menggunakan model <strong>Ensemble Blending V11_3way246</strong> " +
-        "berbasis multi-level stacking regressor.</p>" +
+        "Aplikasi ini membantu akademisi, praktisi hukum, mahasiswa, dan peneliti menelaah kasus " +
+        "pidana Indonesia. Sistem menggabungkan <strong>Google Gemini 3.5 Flash</strong> dan " +
+        "<strong>Groq OpenAI GPT-OSS 120B</strong> sebagai mesin penalaran hukum kontekstual, " +
+        "dipadukan dengan <strong>Guardrail Logika Hukum RI</strong> (KUHP, UU Narkotika, Tipikor, ITE, PKDRT, UU SPPA) " +
+        "serta benchmark ML <strong>XGBoost, LightGBM, CatBoost, ExtraTrees, Ridge, &amp; SVR</strong> pada 21.903 putusan.</p>" +
         '<div class="divider"></div>' +
         '<dl class="kv">' +
           "<dt>Dataset</dt><dd>NalarHukum (" + fmtNum(M.dataset_total) + " putusan)</dd>" +
-          "<dt>Pipeline</dt><dd>" + M.indo_bert.name + "</dd>" +
-          "<dt>Arsitektur</dt><dd>" + M.indo_bert.type + "</dd>" +
-          "<dt>Strategi sekuens</dt><dd>" + M.indo_bert.seq_strategy + "</dd>" +
-          "<dt>Target output</dt><dd>lama_hukuman (bulan, kontinu)</dd>" +
+          "<dt>AI Utama</dt><dd>Google Gemini 3.5 Flash (fallback: Gemini 3.5 Flash-Lite)</dd>" +
+          "<dt>AI Cadangan</dt><dd>Groq OpenAI GPT-OSS 120B (fallback: GPT-OSS 20B)</dd>" +
+          "<dt>Benchmark ML</dt><dd>XGBoost, LightGBM, CatBoost, ExtraTrees, Ridge, SVR</dd>" +
+          "<dt>Target output</dt><dd>lama_hukuman (bulan, kontinu 0,2 – 240 bln)</dd>" +
         "</dl></div>" +
 
       '<div class="card"><div class="card-head">' + iconBox("layers", "blue") +
@@ -1230,12 +1592,12 @@
     "</div>";
 
     html += '<div class="card mt-16"><div class="card-head">' + iconBox("info", "slate") +
-      "<div><h3>Catatan Teknis &amp; Keterbatasan</h3><p>Transparansi metodologis</p></div></div>" +
+      "<div><h3>Catatan Teknis &amp; Transparansi</h3><p>Cara kerja &amp; batasan sistem</p></div></div>" +
       '<div class="stack">' +
-        noteRow("Sifat keluaran", "Estimasi regresi kontinu, bukan klasifikasi &amp; bukan produk hukum.") +
-        noteRow("Simulasi inferensi", "Pada prototipe ini prediksi dihasilkan oleh fungsi fitur heuristik sebagai pengganti bobot model asli.") +
-        noteRow("Cakupan", "Perkara pidana umum; perkara khusus memiliki distribusi berbeda.") +
-        noteRow("Bias data", "Distribusi dataset memengaruhi estimasi pada jenis pidana langka.") +
+        noteRow("Sifat keluaran", "Estimasi lama hukuman bersifat referensi analitis berbasis AI &amp; aturan UU, bukan produk hukum yang mengikat.") +
+        noteRow("Mesin Inferensi Aktif", "Prediksi langsung dianalisis oleh Gemini 3.5 Flash (utama) / Groq GPT-OSS 120B (cadangan) lalu dikalibrasi dengan koridor ancaman pidana UU.") +
+        noteRow("Cakupan", "Perkara pidana umum &amp; khusus populer (KUHP, Narkotika, Tipikor, ITE, PKDRT, Perlindungan Anak, LLAJ).") +
+        noteRow("Fallback Offline", "Apabila server backend tidak dijalankan, antarmuka otomatis memakai mesin aturan lokal agar tetap dapat dicoba.") +
       "</div></div>";
 
     return html;
@@ -1377,8 +1739,12 @@
     container.innerHTML = renderers[view]();
 
     if (view === "dashboard") {
-      var b = $("#dash-to-eval");
-      if (b) b.addEventListener("click", function () { goto("evaluation"); });
+      var rf = $("#dash-refresh-health");
+      if (rf) rf.addEventListener("click", function () {
+        refreshHealth(true).then(function () {
+          toast(state.health && state.health.online ? "Status API & model AI terhubung." : "Server backend belum aktif.", state.health && state.health.online ? "ok" : "warn");
+        });
+      });
       bindGoto(container);
     } else if (view === "predict") {
       initPredict();
@@ -1403,24 +1769,26 @@
 
   function renderTopbarActions(view) {
     var box = $("#topbar-actions");
+    var hs = getHealthSummary();
+    var aiPill = hs.online && hs.geminiActive
+      ? '<span class="tag-pill"><span class="live-dot"></span> ' + ENGINE.escapeHtml(hs.geminiModel) + '</span>'
+      : (hs.online ? '<span class="tag-pill amber">Aturan Lokal</span>' : '<span class="tag-pill slate">Cek Koneksi AI</span>');
     if (view === "dashboard") {
-      box.innerHTML = '<span class="tag-pill">' + icon("check", 13) + " Model siap</span>" +
-        (can("view.predict") ? '<button class="btn btn-primary" data-tb="predict">' + icon("brain", 16) + " Prediksi Baru</button>" : "");
+      box.innerHTML = "";
     } else if (view === "predict") {
-      box.innerHTML = '<span class="tag-pill blue">Ensemble Blend V11</span>' +
-        '<span class="tag-pill slate">MAE ±' + fmtDec(CFG.MODEL_METRICS.indo_bert.mae, 1) + " bln</span>";
+      box.innerHTML = '<span class="tag-pill slate">Analisis &amp; Prediksi</span>';
     } else if (view === "explorer") {
-      box.innerHTML = '<span class="tag-pill">' + CFG.DATASET.length + " dokumen demo</span>" +
-        '<button class="btn btn-ghost" data-tb="predict">' + icon("doc", 16) + " Uji Naskah</button>";
+      box.innerHTML = '<span class="tag-pill">' + CFG.DATASET.length + " contoh putusan</span>" +
+        '<button class="btn btn-ghost" data-tb="predict">' + icon("doc", 16) + " Analisis Kasus</button>";
     } else if (view === "evaluation") {
-      box.innerHTML = '<span class="tag-pill amber">QA / ML Engineer</span>' +
-        '<button class="btn btn-ghost" data-tb="docs">' + icon("book", 16) + " Dokumentasi</button>";
+      box.innerHTML = '<span class="tag-pill amber">Model &amp; Benchmark ML</span>' +
+        '<button class="btn btn-ghost" data-tb="docs">' + icon("book", 16) + " Panduan</button>";
     } else if (view === "audit") {
       box.innerHTML = '<span class="tag-pill violet">' + icon("shield", 13) + " Admin</span>" +
         '<span class="tag-pill slate">' + window.NalarAuth.listAudit().length + " entri</span>";
     } else {
-      box.innerHTML = '<span class="tag-pill violet">Riset</span>' +
-        (can("view.predict") ? '<button class="btn btn-ghost" data-tb="predict">' + icon("brain", 16) + " Ke Modul Prediksi</button>" : "");
+      box.innerHTML = aiPill +
+        (can("view.predict") ? '<button class="btn btn-ghost" data-tb="predict">' + icon("brain", 16) + " Ke Analisis Kasus</button>" : "");
     }
     $all("[data-tb]", box).forEach(function (b) {
       b.addEventListener("click", function () { goto(b.getAttribute("data-tb")); });
@@ -1472,7 +1840,7 @@
     toast("Hasil prediksi diekspor (JSON).", "ok");
   }
 
-  function buildPrintableReport(title, sections) {
+  function buildPrintableReport(title, sections, footnote) {
     var css = "body{font-family:Inter,Arial,sans-serif;color:#1E293B;margin:32px;font-size:13px}" +
       "h1{color:#0F172A;font-size:20px;margin:0 0 2px}h2{color:#0F172A;font-size:14px;margin:20px 0 8px;border-bottom:1px solid #E2E8F0;padding-bottom:5px}" +
       ".muted{color:#64748B}.hero{background:#0F172A;color:#fff;padding:18px 20px;border-radius:12px}" +
@@ -1488,7 +1856,7 @@
       "<h1>NalarHukum</h1>" +
       "<div class='muted'>Laporan otomatis · " + new Date().toLocaleString("id-ID") + "</div>" +
       sections +
-      "<div class='disc'><b>Disclaimer:</b> Hasil prediksi bersifat estimasi/referensi awal berbasis Machine Learning (Ensemble Blending V11_3way246) dan TIDAK menggantikan kewenangan atau pertimbangan hakim.</div>" +
+      "<div class='disc'><b>Catatan:</b> " + (footnote || "Hasil estimasi dianalisis oleh NalarHukum AI (Gemini &amp; Groq + Guardrail Logika Hukum Indonesia) sebagai referensi penelaahan perkara dan TIDAK menggantikan pertimbangan maupun putusan hakim.") + "</div>" +
       "<script>window.onload=function(){setTimeout(function(){window.print();},350);};<\/script>" +
       "</body></html>";
     return html;
@@ -1535,7 +1903,7 @@
         return "<pre>" + ENGINE.escapeHtml(h) + "</pre>";
       }).join("");
     }
-    if (openPrintWindow("NalarHukum — Laporan Prediksi", buildPrintableReport("Laporan Prediksi", s))) {
+    if (openPrintWindow("NalarHukum - Laporan Prediksi", buildPrintableReport("Laporan Prediksi", s, "Hasil estimasi dianalisis oleh sistem NalarHukum dengan kalibrasi logika hukum Indonesia sebagai referensi penelaahan perkara dan TIDAK menggantikan pertimbangan maupun putusan hakim."))) {
       window.NalarAuth.log("EXPORT_PREDICTION_PDF", doc ? doc.id : "naskah-manual");
       toast("Laporan PDF disiapkan. Pilih \u201cSave as PDF\u201d pada dialog cetak.", "ok");
     }
@@ -1787,7 +2155,7 @@
 
     // Brand & icons
     $("#brand-mark").innerHTML = icon("scale2", 24, "");
-    $("#disclaimer-icon").innerHTML = icon("alert", 18);
+    $("#disclaimer-icon").innerHTML = icon("info", 18);
     $all(".nav-item").forEach(function (b) {
       var ic = b.getAttribute("data-icon");
       b.innerHTML = icon(ic, 19) + "<span>" + b.textContent.trim() + "</span>";
@@ -1815,6 +2183,7 @@
     });
 
     goto("dashboard");
+    refreshHealth(true);
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

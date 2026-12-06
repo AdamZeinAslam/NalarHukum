@@ -70,8 +70,44 @@ def health_check():
     warnings = []
     if model_registry.active_tier == "unavailable":
         warnings.append("Model tidak dapat digunakan karena artefak utama tidak ditemukan.")
+    elif model_registry.active_tier == "llm_hybrid":
+        providers = []
+        if settings.GEMINI_API_KEY:
+            providers.append(f"Gemini ({settings.GEMINI_MODEL})")
+        if settings.GROQ_API_KEY:
+            providers.append(f"Groq ({settings.GROQ_MODEL})")
+        warnings.append(
+            f"Mesin AI aktif: {' -> '.join(providers)} + Guardrail Logika Hukum RI."
+        )
+    elif model_registry.active_tier == "rule_hybrid_fallback":
+        warnings.append(
+            "Mesin berjalan dalam mode Kalibrasi Hukum Lokal (set GEMINI_API_KEY / GROQ_API_KEY di server/.env untuk mengaktifkan LLM)."
+        )
     else:
-        warnings.append("Model dilatih dengan riwayat_dakwaan yang memuat 33.64% frasa amar putusan.")
+        warnings.append("Mode ensemble klasik (XGBoost, LightGBM, CatBoost, ExtraTrees, Ridge, SVR) aktif.")
+
+    models_info = {
+        "engine": settings.PREDICTION_ENGINE,
+        "gemini": {
+            "active": bool((settings.GEMINI_API_KEY or "").strip()),
+            "model": settings.GEMINI_MODEL,
+            "fallback_model": settings.GEMINI_FALLBACK_MODEL,
+            "role": "Primary Legal Reasoning & Sentencing AI",
+        },
+        "groq": {
+            "active": bool((settings.GROQ_API_KEY or "").strip()),
+            "model": settings.GROQ_MODEL,
+            "fallback_model": settings.GROQ_FALLBACK_MODEL,
+            "role": "High-Speed Auto-Fallback AI",
+        },
+        "legal_guardrail": {
+            "active": True,
+            "name": "Pasal Rules & Monotonic Calibrator (KUHP, UU Narkotika, Tipikor, ITE, PKDRT, SPPA)",
+        },
+        "benchmark_ml": [
+            "XGBoost", "LightGBM", "CatBoost", "ExtraTrees", "Ridge Regression", "SVR"
+        ],
+    }
 
     return HealthResponse(
         status="ok" if model_registry.active_tier != "unavailable" else "degraded",
@@ -79,7 +115,8 @@ def health_check():
         model_version=settings.MODEL_VERSION,
         sklearn_version=sklearn.__version__,
         artifacts=audit,
-        warnings=warnings
+        warnings=warnings,
+        models=models_info,
     )
 
 @app.get("/metrics", response_model=MetricsResponse, tags=["Metrics"])

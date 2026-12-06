@@ -27,7 +27,9 @@ CRIME_KEYWORDS = {
     "Pencemaran Nama Baik": ["pencemaran nama baik", "pasal 310", "pasal 311", "fitnah", "menghina"],
     "Kekerasan Dalam Rumah Tangga": ["kdrt", "kekerasan dalam rumah tangga", "pkdrt", "pasal 44", "istri", "suami"],
     "Ancaman Kekerasan / Pengancaman": ["pengancaman", "ancaman", "pasal 335", "pasal 369"],
-    "Penyalahgunaan Senjata": ["senjata", "senjata tajam", "senjata api", "pasal 2 ayat (1) uu darurat"]
+    "Penyalahgunaan Senjata": ["senjata", "senjata tajam", "senjata api", "pasal 2 ayat (1) uu darurat"],
+    "Kekerasan Seksual": ["kekerasan seksual", "pencabulan", "perkosaan", "pasal 285", "pasal 289", "tpks", "perlindungan anak"],
+    "Kelalaian Lalu Lintas": ["kecelakaan lalu lintas", "kelalaian mengemudi", "pasal 310", "llaj", "menabrak"]
 }
 
 AGGRAVATING = [
@@ -45,7 +47,10 @@ MITIGATING = [
 
 BULAN_WORDS = {
     "satu": 1, "dua": 2, "tiga": 3, "empat": 4, "lima": 5, "enam": 6,
-    "tujuh": 7, "delapan": 8, "sembilan": 9, "sepuluh": 10, "sebelas": 11, "dua belas": 12
+    "tujuh": 7, "delapan": 8, "sembilan": 9, "sepuluh": 10, "sebelas": 11,
+    "dua belas": 12, "tiga belas": 13, "empat belas": 14, "lima belas": 15,
+    "enam belas": 16, "tujuh belas": 17, "delapan belas": 18,
+    "sembilan belas": 19, "dua puluh": 20,
 }
 
 def extract_xml_section(raw_text: str, tag: str) -> Optional[str]:
@@ -82,32 +87,54 @@ def clean_text(text: str) -> str:
     return cleaned.strip()
 
 def extract_duration_months(text: str) -> Optional[float]:
-    """Mendeteksi durasi waktu hukuman 'X tahun Y bulan' dari teks."""
+    """Mendeteksi durasi waktu hukuman 'X tahun Y bulan' atau '1,5 tahun' dari teks."""
     if not text:
         return None
     t = text.lower()
-    
+
+    # Format desimal seperti "1,5 tahun" atau "1.5 tahun"
+    m_dec = re.search(r"(\d+[.,]\d+)\s*tahun", t, re.IGNORECASE)
+    if m_dec:
+        try:
+            years = float(m_dec.group(1).replace(",", "."))
+            return round(years * 12.0, 1)
+        except ValueError:
+            pass
+
     # Regex X tahun Y bulan
-    num_pat = r"(\d+|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|sebelas|dua belas)"
-    re_ty = rf"{num_pat}\s*(?:\([^)]*\)\s*)?tahun(?:\s*{num_pat}\s*(?:\([^)]*\)\s*)?bulan)?"
+    num_pat = (
+        r"(\d+|satu|dua\s+puluh|sembilan\s+belas|delapan\s+belas|tujuh\s+belas|"
+        r"enam\s+belas|lima\s+belas|empat\s+belas|tiga\s+belas|dua\s+belas|"
+        r"sebelas|sepuluh|sembilan|delapan|tujuh|enam|lima|empat|tiga|dua)"
+    )
+    re_ty = rf"{num_pat}\s*(?:\([^)]*\)\s*)?tahun(?:\s*(?:dan\s*)?{num_pat}\s*(?:\([^)]*\)\s*)?bulan)?"
     m = re.search(re_ty, t, re.IGNORECASE)
     if m:
-        y_val = m.group(1).lower()
-        y = BULAN_WORDS.get(y_val, None) or (int(y_val) if y_val.isdigit() else 0)
+        y_val = re.sub(r"\s+", " ", m.group(1).lower().strip())
+        y = BULAN_WORDS.get(y_val, None)
+        if y is None and y_val.isdigit():
+            y = int(y_val)
+        y = y or 0
         b = 0
         if m.group(2):
-            b_val = m.group(2).lower()
-            b = BULAN_WORDS.get(b_val, None) or (int(b_val) if b_val.isdigit() else 0)
+            b_val = re.sub(r"\s+", " ", m.group(2).lower().strip())
+            b_parsed = BULAN_WORDS.get(b_val, None)
+            if b_parsed is None and b_val.isdigit():
+                b_parsed = int(b_val)
+            b = b_parsed or 0
         return float(y * 12 + b)
-        
+
     # Regex X bulan
     re_b = rf"{num_pat}\s*(?:\([^)]*\)\s*)?bulan"
     mb = re.search(re_b, t, re.IGNORECASE)
     if mb:
-        b_val = mb.group(1).lower()
-        b = BULAN_WORDS.get(b_val, None) or (int(b_val) if b_val.isdigit() else 0)
-        return float(b)
-        
+        b_val = re.sub(r"\s+", " ", mb.group(1).lower().strip())
+        b_parsed = BULAN_WORDS.get(b_val, None)
+        if b_parsed is None and b_val.isdigit():
+            b_parsed = int(b_val)
+        if b_parsed is not None:
+            return float(b_parsed)
+
     return None
 
 def detect_crime_type(text: str) -> Tuple[Optional[str], int]:
