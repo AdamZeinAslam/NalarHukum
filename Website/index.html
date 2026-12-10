@@ -18,54 +18,67 @@
     })();
   </script>
 
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="src/styles.css?v=20261205" />
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="src/styles.css?v=20261210" />
 </head>
 <body>
   <div class="app-shell">
-    <!-- ===================== SIDEBAR ===================== -->
-    <aside class="sidebar" id="sidebar">
-      <div class="brand">
-        <div class="brand-mark" id="brand-mark"></div>
-        <div class="brand-text">
-          <h1>NalarHukum</h1>
-          <span>Asisten Putusan</span>
+    <!-- ===================== MASTHEAD / NAVIGASI ===================== -->
+    <header class="site-header" id="sidebar">
+      <div class="site-header-inner">
+        <div class="site-header-top">
+          <div class="brand">
+            <div class="brand-mark" id="brand-mark"></div>
+            <div class="brand-text">
+              <strong>NalarHukum</strong>
+              <small>Judicial Reasoning Assistant</small>
+            </div>
+          </div>
+
+          <nav class="nav nav-primary" id="nav" aria-label="Analitik">
+            <span class="nav-group-label">Analitik</span>
+            <button class="nav-item active" data-view="dashboard" data-icon="grid">Dashboard</button>
+            <button class="nav-item" data-view="predict" data-icon="brain">Analisis &amp; Prediksi</button>
+            <button class="nav-item" data-view="explorer" data-icon="folder">Contoh Putusan</button>
+          </nav>
+
+          <div class="site-header-tools">
+            <div class="topbar-actions" id="topbar-actions"></div>
+            <div class="sidebar-user" id="sidebar-user"></div>
+            <div class="user-menu" id="user-menu"></div>
+            <button class="menu-btn" id="menu-btn" aria-label="Menu"></button>
+          </div>
+        </div>
+
+        <div class="site-header-sub">
+          <span class="nav-group-label">Riset &amp; QA</span>
+          <nav class="nav nav-secondary" aria-label="Riset dan QA">
+            <button class="nav-item" data-view="evaluation" data-icon="chart">Evaluasi &amp; Model</button>
+            <button class="nav-item" data-view="docs" data-icon="book">Panduan &amp; Metodologi</button>
+            <button class="nav-item" data-view="audit" data-icon="shield">Audit Log</button>
+          </nav>
+          <div class="sidebar-foot" id="sidebar-foot">
+            <div><span class="live-dot warn"></span><strong>Memeriksa layanan</strong></div>
+            <div>21.903 putusan referensi</div>
+          </div>
         </div>
       </div>
-
-      <nav class="nav" id="nav">
-        <div class="nav-label">Analitik</div>
-        <button class="nav-item active" data-view="dashboard" data-icon="grid">Dashboard</button>
-        <button class="nav-item" data-view="predict" data-icon="brain">Analisis &amp; Prediksi</button>
-        <button class="nav-item" data-view="explorer" data-icon="folder">Contoh Putusan</button>
-        <div class="nav-label">Riset &amp; QA</div>
-        <button class="nav-item" data-view="evaluation" data-icon="chart">Evaluasi &amp; Model</button>
-        <button class="nav-item" data-view="docs" data-icon="book">Panduan &amp; Metodologi</button>
-        <button class="nav-item" data-view="audit" data-icon="shield">Audit Log</button>
-      </nav>
-
-      <div class="sidebar-user" id="sidebar-user"></div>
-
-      <div class="sidebar-foot" id="sidebar-foot">
-        <div><strong>Layanan aktif</strong></div>
-        <div>21.903 putusan referensi</div>
-        <div style="margin-top:8px;opacity:.75">v2.0 &middot; NalarHukum</div>
-      </div>
-    </aside>
+    </header>
 
     <!-- ===================== MAIN ===================== -->
     <div class="main">
-      <header class="topbar">
-        <button class="menu-btn" id="menu-btn" aria-label="Menu"></button>
-        <div class="topbar-title">
-          <h2 id="page-title">Dashboard</h2>
-          <p id="page-sub">Ringkasan singkat dan langkah cepat memulai analisis</p>
+      <header class="topbar hero">
+        <div class="hero-media" aria-hidden="true">
+          <div class="hero-slide slide-1 is-active"></div>
+          <div class="hero-slide slide-2"></div>
+          <div class="hero-slide slide-3"></div>
         </div>
-        <div class="topbar-spacer"></div>
-        <div class="topbar-actions" id="topbar-actions"></div>
-        <div class="user-menu" id="user-menu"></div>
+        <div class="topbar-inner">
+          <div class="topbar-title">
+            <h2 id="page-title">Dashboard</h2>
+            <p id="page-sub">Ringkasan singkat dan langkah cepat memulai analisis</p>
+          </div>
+        </div>
       </header>
 
       <div class="disclaimer" id="disclaimer">
@@ -90,11 +103,12 @@
   <div id="modal-root"></div>
   <div id="toast-root"></div>
 
-  <script src="src/config.js?v=20261205"></script>
-  <script src="src/metrics.js?v=20261205"></script>
-  <script src="src/auth.js?v=20261205"></script>
-  <script src="src/data.js?v=20261205"></script>
-  <script src="src/engine.js?v=20261205"></script>
-  <script src="src/app.js?v=20261205"></script>
+  <script src="src/config.js?v=20261210"></script>
+  <script src="src/metrics.js?v=20261210"></script>
+  <script src="src/auth.js?v=20261210"></script>
+  <script src="src/data.js?v=20261210"></script>
+  <script src="src/engine.js?v=20261210"></script>
+  <script src="src/app.js?v=20261210"></script>
+  <script src="src/hero.js?v=20261210"></script>
 </body>
 </html>
