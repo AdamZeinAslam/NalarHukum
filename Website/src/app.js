@@ -285,21 +285,9 @@
     };
   }
 
-  function updateSidebarFooter() {
-    var sf = $("#sidebar-foot");
-    if (!sf) return;
-    var hs = getHealthSummary();
-    var dot = hs.online ? '<span class="live-dot" style="margin-right:6px"></span>' : '<span class="live-dot warn" style="margin-right:6px"></span>';
-    sf.innerHTML =
-      '<div>' + dot + '<strong>' + (hs.online ? 'Layanan aktif' : 'Mode lokal') + '</strong></div>' +
-      '<div>21.903 putusan referensi</div>' +
-      '<div style="margin-top:8px;opacity:.75">v2.0 &middot; NalarHukum</div>';
-  }
-
   async function refreshHealth(renderCurrent) {
     if (!window.NalarMetrics) return;
     state.health = await window.NalarMetrics.checkHealth();
-    updateSidebarFooter();
     renderTopbarActions(state.view);
     if (renderCurrent) {
       if (state.view === "predict") renderAiStatusBar();

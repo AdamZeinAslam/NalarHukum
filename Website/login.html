@@ -7,7 +7,7 @@
   <meta name="description" content="Masuk ke NalarHukum — asisten penelaahan putusan pidana berbasis NLP." />
   <meta name="theme-color" content="#0B1B33" />
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="src/styles.css?v=20261210" />
+  <link rel="stylesheet" href="src/styles.css?v=20261211e" />
 </head>
 <body>
   <div class="auth-layout">
@@ -25,10 +25,16 @@
         <h2>Pertimbangan hukum yang <em>terukur</em>, nalar yang <em>terpercaya</em>.</h2>
       </div>
 
-      <div class="auth-stats">
-        <div><div class="as-val">21.903</div><div class="as-lab">Putusan Referensi</div></div>
-        <div><div class="as-val">2 AI Aktif</div><div class="as-lab">Gemini &amp; Groq</div></div>
-        <div><div class="as-val">±6,3 bln</div><div class="as-lab">MAE Benchmark ML</div></div>
+      <figure class="auth-art">
+        <img src="assets/login-justitia.webp" width="736" height="491"
+             alt="Ilustrasi Justitia memegang timbangan keadilan, dikelilingi palu hakim dan buku hukum" />
+      </figure>
+
+      <div class="auth-credit">
+        <span class="ac-badge" aria-hidden="true">NH</span>
+        <div>
+          <strong>Tim NalarHukum</strong>
+        </div>
       </div>
     </aside>
 
@@ -91,14 +97,6 @@
             <input class="input" type="email" id="reg-email" placeholder="nama@institusi.ac.id" autocomplete="email" required />
           </div>
           <div class="field">
-            <label for="reg-role">Peran</label>
-            <select class="select" id="reg-role">
-              <option value="Peneliti">Peneliti</option>
-              <option value="QA">QA / Reviewer</option>
-              <option value="Viewer">Viewer (hanya baca)</option>
-            </select>
-          </div>
-          <div class="field">
             <label for="reg-password">Kata sandi <span class="muted" style="font-weight:400;text-transform:none;letter-spacing:0">(min. 6 karakter)</span></label>
             <div class="pass-wrap">
               <input class="input" type="password" id="reg-password" placeholder="••••••••" autocomplete="new-password" required />
@@ -143,10 +141,7 @@
             <rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>
           </svg>
           <div>
-            <strong>Catatan keamanan:</strong> autentikasi pada prototipe ini berjalan
-            di sisi klien (localStorage) untuk keperluan demo. Untuk produksi, ganti
-            dengan Base44 Auth / OAuth / backend dengan hashing <em>bcrypt/argon2</em>
-            dan token <em>HttpOnly</em>.
+            Ini hanya akun demo untuk mencoba NalarHukum. Jangan pakai data asli.
           </div>
         </div>
 
@@ -157,8 +152,8 @@
     </main>
   </div>
 
-  <script src="src/auth.js?v=20261209"></script>
-  <script src="src/login.js?v=20261209"></script>
+  <script src="src/auth.js?v=20261211a"></script>
+  <script src="src/login.js?v=20261211a"></script>
   <script>
     /* Fallback darurat: pastikan tombol login tetap hidup bila login.js gagal dimuat. */
     (function () {

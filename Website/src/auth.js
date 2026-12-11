@@ -31,7 +31,7 @@
   var MAX_AUDIT = 300;
 
   /* ---------------------- Role & Permission Matrix --------------------- */
-  var ROLES = ["Admin", "Peneliti", "QA", "Viewer"];
+  var ROLES = ["Admin"];
 
   var PERMS = {
     "view.dashboard":          ["Admin", "Peneliti", "QA", "Viewer"],
@@ -49,8 +49,8 @@
     "action.audit":            ["Admin"]
   };
 
-  /* Peran yang boleh dipilih saat pendaftaran publik (Admin tidak boleh) */
-  var PUBLIC_ROLES = ["Peneliti", "QA", "Viewer"];
+  /* Hanya akun admin NalarHukum untuk demo ini. */
+  var PUBLIC_ROLES = ["Admin"];
 
   /* ------------------------------ Storage ------------------------------ */
   function safeGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
@@ -80,14 +80,23 @@
   function writeUsers(arr) { return safeSet(USERS_KEY, JSON.stringify(arr)); }
 
   var SEED = [
-    { name: "Admin NalarHukum", email: "admin@nalarhukum.id", password: "admin123", role: "Admin" },
-    { name: "Peneliti Hukum", email: "peneliti@nalarhukum.id", password: "riset123", role: "Peneliti" },
-    { name: "QA Reviewer", email: "qa@nalarhukum.id", password: "qa12345", role: "QA" },
-    { name: "Viewer Publik", email: "viewer@nalarhukum.id", password: "view123", role: "Viewer" }
+    { name: "Admin NalarHukum", email: "admin@nalarhukum.id", password: "admin123", role: "Admin" }
   ];
+
+  var LEGACY_EMAILS = ["peneliti@nalarhukum.id", "qa@nalarhukum.id", "viewer@nalarhukum.id"];
 
   function seedIfEmpty() {
     var users = readUsers();
+
+    /* Buang akun demo lama (Peneliti/QA/Viewer): sekarang hanya Admin. */
+    var kept = users.filter(function (u) {
+      return LEGACY_EMAILS.indexOf(u.email) < 0;
+    });
+    if (kept.length !== users.length) {
+      users = kept;
+      writeUsers(users);
+    }
+
     if (users.length) return users;
     users = SEED.map(function (u, i) {
       return {
@@ -211,7 +220,7 @@
     var name = String(data.name || "").trim();
     var email = normalizeEmail(data.email);
     var password = String(data.password || "");
-    var role = PUBLIC_ROLES.indexOf(data.role) >= 0 ? data.role : "Peneliti";
+    var role = "Admin";
 
     if (name.length < 3) return { ok: false, error: "Nama lengkap minimal 3 karakter." };
     if (!validEmail(email)) return { ok: false, error: "Format email tidak valid." };

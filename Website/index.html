@@ -19,7 +19,7 @@
   </script>
 
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="src/styles.css?v=20261210" />
+  <link rel="stylesheet" href="src/styles.css?v=20261210d" />
 </head>
 <body>
   <div class="app-shell">
@@ -35,8 +35,7 @@
             </div>
           </div>
 
-          <nav class="nav nav-primary" id="nav" aria-label="Analitik">
-            <span class="nav-group-label">Analitik</span>
+          <nav class="nav nav-primary" id="nav" aria-label="Navigasi utama">
             <button class="nav-item active" data-view="dashboard" data-icon="grid">Dashboard</button>
             <button class="nav-item" data-view="predict" data-icon="brain">Analisis &amp; Prediksi</button>
             <button class="nav-item" data-view="explorer" data-icon="folder">Contoh Putusan</button>
@@ -51,16 +50,11 @@
         </div>
 
         <div class="site-header-sub">
-          <span class="nav-group-label">Riset &amp; QA</span>
-          <nav class="nav nav-secondary" aria-label="Riset dan QA">
+          <nav class="nav nav-secondary" aria-label="Evaluasi dan QA">
             <button class="nav-item" data-view="evaluation" data-icon="chart">Evaluasi &amp; Model</button>
             <button class="nav-item" data-view="docs" data-icon="book">Panduan &amp; Metodologi</button>
             <button class="nav-item" data-view="audit" data-icon="shield">Audit Log</button>
           </nav>
-          <div class="sidebar-foot" id="sidebar-foot">
-            <div><span class="live-dot warn"></span><strong>Memeriksa layanan</strong></div>
-            <div>21.903 putusan referensi</div>
-          </div>
         </div>
       </div>
     </header>
@@ -72,6 +66,11 @@
           <div class="hero-slide slide-1 is-active"></div>
           <div class="hero-slide slide-2"></div>
           <div class="hero-slide slide-3"></div>
+        </div>
+        <div class="hero-dots" role="group" aria-label="Pilih gambar latar">
+          <button type="button" class="hero-dot is-active" data-hero-dot="0" aria-label="Gambar latar 1" aria-current="true"></button>
+          <button type="button" class="hero-dot" data-hero-dot="1" aria-label="Gambar latar 2"></button>
+          <button type="button" class="hero-dot" data-hero-dot="2" aria-label="Gambar latar 3"></button>
         </div>
         <div class="topbar-inner">
           <div class="topbar-title">
@@ -108,7 +107,7 @@
   <script src="src/auth.js?v=20261210"></script>
   <script src="src/data.js?v=20261210"></script>
   <script src="src/engine.js?v=20261210"></script>
-  <script src="src/app.js?v=20261210"></script>
-  <script src="src/hero.js?v=20261210"></script>
+  <script src="src/app.js?v=20261210c"></script>
+  <script src="src/hero.js?v=20261210b"></script>
 </body>
 </html>

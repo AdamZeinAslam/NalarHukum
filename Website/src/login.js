@@ -101,13 +101,11 @@
 
     var nameEl = $("#reg-name");
     var emailEl = $("#reg-email");
-    var roleEl = $("#reg-role");
     var passEl = $("#reg-password");
     var confirmEl = $("#reg-confirm");
 
     var name = nameEl ? nameEl.value : "";
     var email = emailEl ? emailEl.value : "";
-    var role = roleEl ? roleEl.value : "Peneliti";
     var password = passEl ? passEl.value : "";
     var confirm = confirmEl ? confirmEl.value : "";
 
@@ -118,7 +116,7 @@
 
     var res;
     try {
-      res = A.register({ name: name, email: email, role: role, password: password });
+      res = A.register({ name: name, email: email, password: password });
     } catch (err) {
       showError("Pendaftaran gagal diproses: " + (err && err.message ? err.message : "kesalahan tidak diketahui"));
       return;
@@ -184,7 +182,7 @@
         if (sub) {
           sub.textContent = which === "login"
             ? "Masuk untuk melanjutkan penelaahan putusan."
-            : "Daftarkan akun untuk mulai menggunakan asisten.";
+            : "Daftarkan akun admin untuk mulai menggunakan asisten.";
         }
         hideError();
       });
