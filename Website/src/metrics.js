@@ -9,7 +9,7 @@
   var cachedMetrics = null;
 
   async function checkHealth() {
-    var cfg = window.NALAR_CONFIG || { API_BASE: "http://127.0.0.1:8000", TIMEOUT_MS: 3000 };
+    var cfg = window.NALAR_CONFIG || { API_BASE: "https://nalarhukum-backend.vercel.app", TIMEOUT_MS: 20000 };
     if (cfg.FORCE_OFFLINE) {
       cfg.isOnline = false;
       return { online: false, reason: "forced_offline" };
@@ -44,7 +44,7 @@
       return cachedMetrics;
     }
 
-    var cfg = window.NALAR_CONFIG || { API_BASE: "http://127.0.0.1:8000", TIMEOUT_MS: 3000 };
+    var cfg = window.NALAR_CONFIG || { API_BASE: "https://nalarhukum-backend.vercel.app", TIMEOUT_MS: 20000 };
     if (!cfg.FORCE_OFFLINE) {
       try {
         var controller = new AbortController();

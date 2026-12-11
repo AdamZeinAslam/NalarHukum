@@ -7,7 +7,7 @@
 
   window.NALAR_CONFIG = {
     // URL dasar backend FastAPI server
-    API_BASE: "http://127.0.0.1:8000",
+    API_BASE: "https://nalarhukum-backend.vercel.app",
     
     // Batas waktu tunggu request (ms) sebelum beralih ke simulasi lokal (20s untuk LLM API)
     TIMEOUT_MS: 20000,

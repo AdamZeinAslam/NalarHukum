@@ -339,7 +339,7 @@
   async function predictSentence(text, opts) {
     opts = opts || {};
     var cfg = window.NALAR_CONFIG || {
-      API_BASE: "http://127.0.0.1:8000",
+      API_BASE: "https://nalarhukum-backend.vercel.app",
       TIMEOUT_MS: 5000,
       FORCE_OFFLINE: false
     };
