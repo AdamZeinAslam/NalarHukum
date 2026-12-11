@@ -54,3 +54,6 @@ desktop.ini
 # --- Log ---
 *.log
 logs/
+
+# --- Cache lokal (bukan kode) ---
+server/.cache/
