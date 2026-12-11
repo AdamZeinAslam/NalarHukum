@@ -3,8 +3,14 @@
 
 import re
 import math
-import numpy as np
-import scipy.sparse as sp
+# numpy & scipy hanya dipakai jalur legacy_v1 (fitur ML).
+# Mode hybrid memakai regex saja, jadi import dibuat opsional.
+try:
+    import numpy as np
+    import scipy.sparse as sp
+except Exception:  # pragma: no cover
+    np = None
+    sp = None
 from typing import Dict, Any, Tuple, List, Optional
 
 # 19 Terms untuk ekstraksi fitur pada xgb_feateng_v2
@@ -172,7 +178,7 @@ def extract_highlights(text: str, terms: List[str], max_count: int = 5) -> List[
                 break
     return results
 
-def compute_24_features(text: str) -> np.ndarray:
+def compute_24_features(text: str) -> "np.ndarray":
     """
     Menghitung 24 fitur teks untuk xgb_feateng_v2:
     - 5 statistik dasar (char_len, word_len, log10_words, sentences, words_per_sent)

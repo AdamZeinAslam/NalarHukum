@@ -7,7 +7,14 @@ import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
-import sklearn
+
+# scikit-learn hanya dipakai untuk info versi. Mode hybrid tidak butuh,
+# jadi import dibuat opsional agar deploy ringan tidak gagal.
+try:
+    import sklearn
+    _SKLEARN_VERSION = sklearn.__version__
+except Exception:  # pragma: no cover
+    _SKLEARN_VERSION = "not-installed"
 
 from config import settings
 from schemas import PredictRequest, PredictResponse, HealthResponse, MetricsResponse
@@ -113,7 +120,7 @@ def health_check():
         status="ok" if model_registry.active_tier != "unavailable" else "degraded",
         tier=model_registry.active_tier,
         model_version=settings.MODEL_VERSION,
-        sklearn_version=sklearn.__version__,
+        sklearn_version=_SKLEARN_VERSION,
         artifacts=audit,
         warnings=warnings,
         models=models_info,

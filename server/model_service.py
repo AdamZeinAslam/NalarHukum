@@ -6,8 +6,13 @@ atribusi fitur, dan kalkulasi interval kepercayaan.
 import os
 import time
 import logging
-import joblib
-import numpy as np
+# joblib & numpy hanya dipakai jalur legacy_v1. Mode hybrid tidak butuh.
+try:
+    import joblib
+    import numpy as np
+except Exception:  # pragma: no cover
+    joblib = None
+    np = None
 from typing import Dict, Any, List, Optional, Tuple
 
 from config import settings
