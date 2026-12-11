@@ -1611,3 +1611,81 @@ mark.hl { background: var(--amber-100); color: var(--navy-900); padding: 0 3px; 
   .hero-dot.is-active { width: 34px; }
 }
 
+
+/* =========================================================================
+   MOBILE POLISH (hanya layar ponsel ≤640px — tampilan lain tidak berubah)
+   ========================================================================= */
+@media (max-width: 640px) {
+  body { overflow-x: hidden; }
+
+  /* Tabel data berubah menjadi daftar kartu agar tidak terpotong */
+  .table-wrap { overflow: visible; border: 0; border-radius: 0; background: none; }
+  .table-wrap table.data { display: block; width: 100%; min-width: 0 !important; font-size: 13px; }
+  .table-wrap table.data thead { display: none; }
+  .table-wrap table.data tbody { display: block; }
+  .table-wrap table.data tbody tr {
+    display: block; background: #fff; border: 1px solid var(--slate-200);
+    border-radius: 12px; padding: 6px 13px 8px; margin-bottom: 10px;
+  }
+  .table-wrap table.data tbody tr:hover { background: #fff; }
+  .table-wrap table.data td {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 14px; width: 100%; padding: 4px 0; border: 0; text-align: right;
+  }
+  .table-wrap table.data td::before {
+    content: attr(data-label); flex: 0 0 auto;
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em;
+    text-transform: uppercase; color: var(--slate-500); text-align: left;
+  }
+  .table-wrap table.data td:not([data-label]) { display: none; }
+  .table-wrap table.data td[colspan] { display: block; text-align: center; }
+  .table-wrap table.data td[colspan]::before { content: none; }
+  .table-wrap table.data td[data-label="Aktor"],
+  .table-wrap table.data td[data-label="Nomor Perkara"],
+  .table-wrap table.data td[data-label="Detail"],
+  .table-wrap table.data td[data-label="Deskripsi"] {
+    display: block; text-align: left;
+  }
+  .table-wrap table.data td[data-label="Aktor"]::before,
+  .table-wrap table.data td[data-label="Nomor Perkara"]::before,
+  .table-wrap table.data td[data-label="Detail"]::before,
+  .table-wrap table.data td[data-label="Deskripsi"]::before {
+    display: block; margin-bottom: 2px;
+  }
+
+  /* Keterangan bantuan tidak boleh melebarkan halaman */
+  .hint-tip {
+    left: 50%; right: auto; width: min(250px, calc(100vw - 54px));
+    transform: translateX(-50%);
+  }
+  .hint-tip::after { left: calc(50% - 5px); }
+
+  /* Notifikasi selebar layar */
+  #toast-root { left: 14px; right: 14px; bottom: 14px; }
+  .toast { max-width: none; width: 100%; }
+
+  /* Target sentuh lebih nyaman */
+  .site-header .menu-btn { width: 42px; height: 42px; }
+  .site-header.open .nav-item { min-height: 42px; padding: 10px 11px; }
+  .btn { min-height: 42px; }
+  .chip, .preset-btn, .mode-btn { min-height: 38px; }
+  .form-section summary { min-height: 48px; }
+  .predict-actions .btn { flex: 1 0 100%; }
+  .case-tools { gap: 8px; }
+
+  /* Bar perbandingan: label di atas, angka di kanan */
+  .compare-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; margin-bottom: 14px; }
+  .compare-row .cr-label { grid-column: 1 / -1; }
+  .compare-row .bar-track { grid-column: 1; }
+  .compare-row .cr-val { grid-column: 2; }
+
+  /* Kartu lebih lega */
+  .card { padding: 16px; }
+  .welcome-banner { padding: 20px 18px; }
+
+  /* Modal nyaman di layar kecil */
+  .modal-overlay { padding: 12px 10px; }
+  .modal-head, .modal-body, .modal-foot { padding-left: 16px; padding-right: 16px; }
+  .modal-foot .btn { flex: 1 1 auto; }
+  .tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}

@@ -1231,14 +1231,14 @@
         var abs = Math.abs(diff);
         var cls = abs <= 3.7 ? "" : abs <= 8 ? "amber" : "red";
         return '<tr data-doc="' + d.id + '">' +
-          '<td class="mono small cell-strong">' + d.id + "</td>" +
-          '<td><div class="cell-strong">' + d.nomor + '</div><div class="cell-sub">' + d.pengadilan + "</div></td>" +
-          '<td><span class="tag-pill blue">' + d.criminal_type + "</span></td>" +
-          '<td class="small">' + d.pasal.map(function (p) { return ENGINE.escapeHtml(p); }).join(", ") + "</td>" +
-          '<td class="right mono">' + d.tuntutan_bulan + " bln</td>" +
-          '<td class="right mono" style="color:var(--emerald-700);font-weight:700">' + fmtDec(d.prediksi_bulan, 1) + " bln</td>" +
-          '<td class="right mono">' + d.riil_bulan + " bln</td>" +
-          '<td class="right"><span class="tag-pill ' + cls + '">' + (diff > 0 ? "+" : "") + fmtDec(diff, 1) + "</span></td>" +
+          '<td class="mono small cell-strong" data-label="ID">' + d.id + "</td>" +
+          '<td data-label="Nomor Perkara"><div class="cell-strong">' + d.nomor + '</div><div class="cell-sub">' + d.pengadilan + "</div></td>" +
+          '<td data-label="Jenis Pidana"><span class="tag-pill blue">' + d.criminal_type + "</span></td>" +
+          '<td class="small" data-label="Pasal">' + d.pasal.map(function (p) { return ENGINE.escapeHtml(p); }).join(", ") + "</td>" +
+          '<td class="right mono" data-label="Tuntutan">' + d.tuntutan_bulan + " bln</td>" +
+          '<td class="right mono" data-label="Prediksi" style="color:var(--emerald-700);font-weight:700">' + fmtDec(d.prediksi_bulan, 1) + " bln</td>" +
+          '<td class="right mono" data-label="Riil">' + d.riil_bulan + " bln</td>" +
+          '<td class="right" data-label="Selisih"><span class="tag-pill ' + cls + '">' + (diff > 0 ? "+" : "") + fmtDec(diff, 1) + "</span></td>" +
           '<td class="right">' + icon("arrow", 16) + "</td>" +
         "</tr>";
       }).join("");
@@ -1524,10 +1524,10 @@
         "<div><h3>Kontrak Data — 11 Struktur XML</h3><p>Skema anotasi NalarHukum</p></div></div>" +
         '<div class="table-wrap" style="max-height:330px;overflow:auto"><table class="data" style="min-width:auto"><thead><tr><th>#</th><th>Tag</th><th>Deskripsi</th><th>Kelompok</th></tr></thead><tbody>' +
         CFG.XML_TAGS.map(function (t, i) {
-          return "<tr style='cursor:default'><td><span class='badge-num'>" + (i + 1) + "</span></td>" +
-            '<td class="mono small" style="color:var(--emerald-700);font-weight:700">&lt;' + t.key + "&gt;</td>" +
-            "<td>" + t.label + " <span class='cell-sub'>(" + t.en + ")</span></td>" +
-            "<td><span class='tag-pill slate'>" + t.group + "</span></td></tr>";
+          return "<tr style='cursor:default'><td data-label=\"#\"><span class='badge-num'>" + (i + 1) + "</span></td>" +
+            '<td class="mono small" data-label="Tag" style="color:var(--emerald-700);font-weight:700">&lt;' + t.key + "&gt;</td>" +
+            "<td data-label=\"Deskripsi\">" + t.label + " <span class='cell-sub'>(" + t.en + ")</span></td>" +
+            "<td data-label=\"Kelompok\"><span class='tag-pill slate'>" + t.group + "</span></td></tr>";
         }).join("") +
         "</tbody></table></div></div>" +
     "</div>";
@@ -1655,12 +1655,12 @@
         "</tr></thead><tbody>" +
         logs.map(function (l) {
           return "<tr style='cursor:default'>" +
-            '<td class="small mono">' + new Date(l.at).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "medium" }) + "</td>" +
-            '<td><div class="cell-strong">' + ENGINE.escapeHtml(l.actor) + "</div>" +
+            '<td class="small mono" data-label="Waktu">' + new Date(l.at).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "medium" }) + "</td>" +
+            '<td data-label="Aktor"><div class="cell-strong">' + ENGINE.escapeHtml(l.actor) + "</div>" +
             '<div class="cell-sub">' + ENGINE.escapeHtml(l.email) + "</div></td>" +
-            '<td><span class="tag-pill ' + rolePill(l.role) + '">' + ENGINE.escapeHtml(l.role) + "</span></td>" +
-            '<td><span class="tag-pill ' + actionPill(l.action) + '">' + ENGINE.escapeHtml(l.action) + "</span></td>" +
-            '<td class="small">' + ENGINE.escapeHtml(l.detail) + "</td></tr>";
+            '<td data-label="Peran"><span class="tag-pill ' + rolePill(l.role) + '">' + ENGINE.escapeHtml(l.role) + "</span></td>" +
+            '<td data-label="Aksi"><span class="tag-pill ' + actionPill(l.action) + '">' + ENGINE.escapeHtml(l.action) + "</span></td>" +
+            '<td class="small" data-label="Detail">' + ENGINE.escapeHtml(l.detail) + "</td></tr>";
         }).join("") +
         "</tbody></table></div>";
     }
@@ -2091,11 +2091,11 @@
                   return '<option value="' + r + '"' + (u.role === r ? " selected" : "") + ">" + r + "</option>";
                 }).join("") + "</select>";
           return "<tr style='cursor:default'>" +
-            '<td class="cell-strong">' + ENGINE.escapeHtml(u.name) + (self ? ' <span class="tag-pill slate">Anda</span>' : "") + "</td>" +
-            "<td class='small'>" + ENGINE.escapeHtml(u.email) + "</td>" +
-            "<td>" + roleCell + "</td>" +
-            '<td class="small muted">' + new Date(u.created).toLocaleDateString("id-ID") + "</td>" +
-            '<td class="right">' + (locked ? '<span class="small muted">—</span>' :
+            '<td class="cell-strong" data-label="Nama">' + ENGINE.escapeHtml(u.name) + (self ? ' <span class="tag-pill slate">Anda</span>' : "") + "</td>" +
+            "<td class='small' data-label=\"Email\">" + ENGINE.escapeHtml(u.email) + "</td>" +
+            "<td data-label=\"Peran\">" + roleCell + "</td>" +
+            '<td class="small muted" data-label="Terdaftar">' + new Date(u.created).toLocaleDateString("id-ID") + "</td>" +
+            '<td class="right" data-label="Aksi">' + (locked ? '<span class="small muted">—</span>' :
               '<button class="btn btn-subtle" data-del="' + u.id + '" style="padding:5px 10px">Hapus</button>') + "</td></tr>";
         }).join("") + "</tbody></table></div>";
     }
